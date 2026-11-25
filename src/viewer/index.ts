@@ -24,6 +24,9 @@ export interface Entry {
   file: string;
   title: string;
   kind: string;
+  /** Directory the entry belongs to: "" for the repo root, else a product
+   * (`products/<name>`) or platform (`web`, `products/<name>/web`) root. */
+  scope: string;
   format: string;
   status?: string;
   spec?: string;
@@ -131,26 +134,54 @@ const extensions = new Set([
   ".ogg",
   ".wav",
 ]);
+/**
+ * A scope is a directory laid out like a design repo root: the repo root,
+ * each `products/<name>/`, and any platform directory inside either one
+ * (a subdirectory with its own `DESIGN.md`, such as `web/` or `mobile/`).
+ */
 function inventory(root: string): string[] {
   const files: string[] = [];
+  const visible = (dir: string) =>
+    readdirSync(dir, { withFileTypes: true }).filter(
+      (item) => !item.name.startsWith(".") && item.name !== "node_modules" && !item.isSymbolicLink(),
+    );
+  const add = (abs: string) => {
+    if (extensions.has(extname(abs).toLowerCase()))
+      files.push(relative(root, abs).split("\\").join("/"));
+  };
   function visit(dir: string) {
-    for (const item of readdirSync(dir, { withFileTypes: true })) {
-      if (item.name.startsWith(".") || item.name === "node_modules") continue;
-      const abs = join(dir, item.name),
-        rel = relative(root, abs);
-      if (item.isSymbolicLink()) continue;
-      if (item.isDirectory()) {
-        if (dir !== root || roots.has(item.name)) visit(abs);
-      } else if (
-        item.isFile() &&
-        extensions.has(extname(item.name).toLowerCase()) &&
-        (dir !== root || rootDocs.test(item.name))
-      )
-        files.push(rel.split("\\").join("/"));
+    for (const item of visible(dir)) {
+      const abs = join(dir, item.name);
+      if (item.isDirectory()) visit(abs);
+      else if (item.isFile()) add(abs);
     }
   }
-  visit(root);
+  function scope(dir: string, top: boolean) {
+    for (const item of visible(dir)) {
+      const abs = join(dir, item.name);
+      if (item.isFile()) {
+        if (rootDocs.test(item.name)) add(abs);
+      } else if (!item.isDirectory()) continue;
+      else if (roots.has(item.name)) visit(abs);
+      else if (top && item.name === "products") {
+        for (const product of visible(abs))
+          if (product.isDirectory()) scope(join(abs, product.name), false);
+      } else if (existsSync(join(abs, "DESIGN.md"))) scope(abs, false);
+    }
+  }
+  scope(root, true);
   return files.sort();
+}
+/** The scope a catalog path belongs to, by the same rules as `inventory`. */
+export function scopeOf(file: string, files: Set<string>): string {
+  const parts = file.split("/");
+  let depth = 0;
+  while (parts.length - depth > 1 && !roots.has(parts[depth])) {
+    if (depth === 0 && parts[0] === "products" && parts.length > 2) depth = 2;
+    else if (files.has([...parts.slice(0, depth + 1), "DESIGN.md"].join("/"))) depth += 1;
+    else break;
+  }
+  return parts.slice(0, depth).join("/");
 }
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 export function buildCatalog(
@@ -176,8 +207,10 @@ export function buildCatalog(
       ].includes(ext)
     )
       continue;
+    const scope = scopeOf(file, available);
+    const local = scope ? file.slice(scope.length + 1) : file;
     // Flow map screenshots are assets of flows/sitemap.html, not entries.
-    if (file.startsWith("flows/shots/")) continue;
+    if (local.startsWith("flows/shots/")) continue;
     const text = [".html", ".htm", ".md"].includes(ext)
       ? readFileSync(join(root, file), "utf8")
       : "";
@@ -214,7 +247,8 @@ export function buildCatalog(
       file,
       title,
       sections,
-      kind: file.includes("/") ? file.split("/")[0] : "documents",
+      kind: local.includes("/") ? local.split("/")[0] : "documents",
+      scope,
       format:
         ext === ".md"
           ? "markdown"

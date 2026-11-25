@@ -24,6 +24,14 @@ const groups = [
 ];
 // Sentence case for collection and status names, which are lowercase ids.
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const ROOT = ".";
+const scopeOf = (e: Entry) => e.scope || ROOT;
+/** Path shown under an entry: its scope, then the path inside its collection. */
+function where(e: Entry) {
+  const inScope = e.scope ? e.file.slice(e.scope.length + 1) : e.file;
+  const inKind = inScope.startsWith(e.kind + "/") ? inScope.slice(e.kind.length + 1) : inScope;
+  return e.scope ? `${e.scope} · ${inKind}` : inKind;
+}
 // Used when the design repo's planchest.json does not list viewports.
 const defaultViewports: Viewport[] = [
   { id: "Mobile", label: "Mobile", width: 390, height: 844 },
@@ -51,6 +59,8 @@ function App() {
   const [query, setQuery] = useState("");
   // "" shows every active collection; "archived" shows archived files only.
   const [category, setCategory] = useState("");
+  // "" shows every scope; ROOT stands for the repo root's own scope "".
+  const [scope, setScope] = useState("");
   const [details, setDetails] = useState(innerWidth >= 1024);
   const [nav, setNav] = useState(innerWidth >= 768);
   // No choice stored: follow the system, as the diff report does.
@@ -327,10 +337,12 @@ function App() {
         (category === "archived"
           ? isArchived(e)
           : !isArchived(e) && (!category || e.kind === category)) &&
+        (!scope || scopeOf(e) === scope) &&
         `${e.title} ${e.file} ${e.status ?? ""} ${e.sections.join(" ")}`
           .toLowerCase()
           .includes(query.toLowerCase()),
     ) ?? [];
+  const scopes = [...new Set(catalog?.entries.map(scopeOf) ?? [])].sort();
   const statuses = ["draft", "review", "approved"];
   const statusCounts = statuses
     .map((s) => [s, active.filter((e) => e.status === s).length] as const)
@@ -431,6 +443,20 @@ function App() {
                   <option value="archived">Archived</option>
                 )}
               </select>
+              {scopes.length > 1 && (
+                <select
+                  aria-label="Filter scope"
+                  value={scope}
+                  onChange={(e) => setScope(e.target.value)}
+                >
+                  <option value="">All scopes</option>
+                  {scopes.map((s) => (
+                    <option key={s} value={s}>
+                      {s === ROOT ? "Root" : s}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <button
               className="item"
@@ -458,7 +484,7 @@ function App() {
                       >
                         {e.status && <span className="status">{e.status}</span>}
                         {e.title}
-                        <small>{e.file.replace(group + "/", "")}</small>
+                        <small>{where(e)}</small>
                       </button>
                     ))}
                   </section>

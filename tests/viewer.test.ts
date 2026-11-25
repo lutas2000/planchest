@@ -144,3 +144,54 @@ test("served previews may fetch design files from an opaque origin only", async 
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("catalog discovers product and platform scopes of a product line", () => {
+  const root = mkdtempSync(join(tmpdir(), "viewer-line-"));
+  try {
+    const write = (file: string, text = "# Doc") => {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      writeFileSync(join(root, file), text);
+    };
+    write("DESIGN.md");
+    write("system/components/card/examples.html", "<title>Card</title>");
+    write("products/crm/DESIGN.md");
+    write("products/crm/CONTEXT.md");
+    write("products/crm/notes.txt", "not a design file");
+    write("products/crm/scratch/page.html", "<title>Not a scope</title>");
+    write("products/crm/flows/sitemap.html", "<title>Sitemap</title>");
+    write("products/crm/flows/shots/a.png", "png");
+    write("products/crm/flows/auth/FLOW.md");
+    write("products/crm/system/patterns/shell/shell.html", "<title>Shell</title>");
+    write("products/crm/web/DESIGN.md");
+    write("products/crm/web/prototypes/login/index.html", "<title>Login</title>");
+    write("web/DESIGN.md");
+    write("web/concepts/home/index.html", "<title>Home</title>");
+    write("misc/DESIGN.md");
+    write("misc/page.html", "<title>Platform without collections</title>");
+    const byFile = new Map(buildCatalog(root).entries.map((e) => [e.file, e]));
+    const scoped = (file: string) => {
+      const e = byFile.get(file);
+      assert.ok(e, `${file} is listed`);
+      return [e.scope, e.kind];
+    };
+    assert.deepEqual(scoped("DESIGN.md"), ["", "documents"]);
+    assert.deepEqual(scoped("system/components/card/examples.html"), ["", "system"]);
+    assert.deepEqual(scoped("products/crm/DESIGN.md"), ["products/crm", "documents"]);
+    assert.deepEqual(scoped("products/crm/CONTEXT.md"), ["products/crm", "documents"]);
+    assert.deepEqual(scoped("products/crm/flows/sitemap.html"), ["products/crm", "flows"]);
+    assert.deepEqual(scoped("products/crm/flows/auth/FLOW.md"), ["products/crm", "flows"]);
+    assert.deepEqual(scoped("products/crm/system/patterns/shell/shell.html"), ["products/crm", "system"]);
+    assert.deepEqual(scoped("products/crm/web/DESIGN.md"), ["products/crm/web", "documents"]);
+    assert.deepEqual(scoped("products/crm/web/prototypes/login/index.html"), ["products/crm/web", "prototypes"]);
+    assert.deepEqual(scoped("web/concepts/home/index.html"), ["web", "concepts"]);
+    assert.deepEqual(scoped("misc/DESIGN.md"), ["misc", "documents"]);
+    // Screenshots belong to their sitemap; loose files are not design content.
+    for (const file of [
+      "products/crm/flows/shots/a.png",
+      "products/crm/scratch/page.html",
+      "misc/page.html",
+    ])
+      assert.equal(byFile.has(file), false, file);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
