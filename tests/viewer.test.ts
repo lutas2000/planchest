@@ -155,7 +155,11 @@ test("catalog discovers product and platform scopes of a product line", () => {
     write("system/components/card/examples.html", "<title>Card</title>");
     write("products/crm/DESIGN.md");
     write("products/crm/CONTEXT.md");
-    write("products/crm/notes.txt", "not a design file");
+    write("CONTRIBUTING.md");
+    write("products/crm/notes.txt", "Plain text");
+    write("products/crm/web/assets/type.woff2", "font");
+    write("products/crm/web/assets/logo.SVG", "<svg/>");
+    write("products/crm/web/assets/theme.css", "body {}");
     write("products/crm/scratch/page.html", "<title>Not a scope</title>");
     write("products/crm/flows/sitemap.html", "<title>Sitemap</title>");
     write("products/crm/flows/shots/a.png", "png");
@@ -178,15 +182,22 @@ test("catalog discovers product and platform scopes of a product line", () => {
     assert.deepEqual(scoped("products/crm/DESIGN.md"), ["products/crm", "documents"]);
     assert.deepEqual(scoped("products/crm/CONTEXT.md"), ["products/crm", "documents"]);
     assert.deepEqual(scoped("products/crm/flows/sitemap.html"), ["products/crm", "flows"]);
-    assert.deepEqual(scoped("products/crm/flows/auth/FLOW.md"), ["products/crm", "flows"]);
+    assert.deepEqual(scoped("CONTRIBUTING.md"), ["", "documents"]);
+    assert.deepEqual(scoped("products/crm/notes.txt"), ["products/crm", "documents"]);
+    assert.equal(byFile.get("products/crm/notes.txt")?.format, "text");
+    assert.deepEqual(scoped("products/crm/flows/auth/FLOW.md"), ["products/crm", "documents"]);
+    assert.deepEqual(scoped("products/crm/flows/shots/a.png"), ["products/crm", "assets"]);
+    for (const file of ["type.woff2", "logo.SVG", "theme.css"]) {
+      assert.deepEqual(scoped(`products/crm/web/assets/${file}`), ["products/crm/web", "assets"]);
+    }
+    assert.equal(byFile.get("products/crm/web/assets/type.woff2")?.format, "asset");
+    assert.equal(byFile.get("products/crm/web/assets/logo.SVG")?.format, "image");
     assert.deepEqual(scoped("products/crm/system/patterns/shell/shell.html"), ["products/crm", "system"]);
     assert.deepEqual(scoped("products/crm/web/DESIGN.md"), ["products/crm/web", "documents"]);
     assert.deepEqual(scoped("products/crm/web/prototypes/login/index.html"), ["products/crm/web", "prototypes"]);
     assert.deepEqual(scoped("web/concepts/home/index.html"), ["web", "concepts"]);
     assert.deepEqual(scoped("misc/DESIGN.md"), ["misc", "documents"]);
-    // Screenshots belong to their sitemap; loose files are not design content.
     for (const file of [
-      "products/crm/flows/shots/a.png",
       "products/crm/scratch/page.html",
       "misc/page.html",
     ])

@@ -4,7 +4,7 @@
 // picks another Chromium, as it does for `planchest shots`.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -136,4 +136,45 @@ test("the Viewer drives a page's state machine and keeps the snapshot in its has
     await browser.close();
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test("the Viewer filters documents and assets and renders SVG and plain text", async (t) => {
+  let browser: Browser;
+  try {
+    browser = await launchBrowser(process.cwd());
+  } catch {
+    t.skip("Chromium is not installed");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "planchest-viewer-assets-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => browser.close());
+  const source = join(root, "source");
+  mkdirSync(join(source, "assets"), { recursive: true });
+  writeFileSync(join(source, "assets", "logo.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16"/></svg>');
+  const notes = "# Plain text\n  literal **text**";
+  writeFileSync(join(source, "notes.txt"), notes);
+  writeFileSync(join(source, "README.md"), "# Design notes");
+  const out = join(root, "viewer");
+  publishViewer(source, out);
+  const { server, url } = await serve(out, 0);
+  t.after(() => server.close());
+
+  const page = await browser.newPage();
+  await page.goto(url);
+  const library = page.getByRole("navigation", { name: "Design library" });
+  const collection = library.getByRole("combobox", { name: "Filter collection" });
+  const logo = library.getByRole("button", { name: /logo\.svg/ });
+  await collection.selectOption("assets");
+  await logo.click();
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>("main img")?.naturalWidth === 24);
+  assert.equal(await library.getByRole("button", { name: /notes\.txt/ }).count(), 0);
+
+  await collection.selectOption("documents");
+  await library.getByRole("button", { name: /notes\.txt/ }).click();
+  await page.waitForFunction((text) => document.querySelector("main pre")?.textContent === text, notes);
+  assert.equal(await logo.count(), 0);
+  await library.getByRole("button", { name: /Design notes/ }).click();
+  await page.getByRole("main").getByRole("heading", { name: "Design notes" }).waitFor();
 });

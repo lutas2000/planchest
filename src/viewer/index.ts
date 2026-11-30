@@ -109,31 +109,19 @@ const roots = new Set([
   "system",
   "decisions",
   "sources",
+  "assets",
 ]);
-const rootDocs = /^(README|DESIGN|CONTEXT|BRAND|AGENTS)\.md$/;
-const extensions = new Set([
-  ".html",
-  ".htm",
-  ".md",
-  ".css",
-  ".json",
-  ".js",
-  ".mjs",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".gif",
-  ".svg",
-  ".ico",
-  ".woff",
-  ".woff2",
-  ".ttf",
-  ".mp3",
-  ".mp4",
-  ".ogg",
-  ".wav",
+const pages = new Set([".html", ".htm"]);
+const documents = new Set([".md", ".txt"]);
+const images = new Set([
+  ".avif", ".bmp", ".gif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".webp",
 ]);
+const media = new Set([
+  ".eot", ".otf", ".ttf", ".woff", ".woff2",
+  ".mp3", ".mp4", ".ogg", ".wav", ".webm",
+]);
+const resources = new Set([".css", ".json", ".js", ".mjs"]);
+const extensions = new Set([...pages, ...documents, ...images, ...media, ...resources]);
 /**
  * A scope is a directory laid out like a design repo root: the repo root,
  * each `products/<name>/`, and any platform directory inside either one
@@ -160,7 +148,8 @@ function inventory(root: string): string[] {
     for (const item of visible(dir)) {
       const abs = join(dir, item.name);
       if (item.isFile()) {
-        if (rootDocs.test(item.name)) add(abs);
+        const ext = extname(item.name).toLowerCase();
+        if (documents.has(ext) || images.has(ext) || media.has(ext)) add(abs);
       } else if (!item.isDirectory()) continue;
       else if (roots.has(item.name)) visit(abs);
       else if (top && item.name === "products") {
@@ -193,32 +182,23 @@ export function buildCatalog(
   const entries: Entry[] = [];
   for (const file of files) {
     const ext = extname(file).toLowerCase();
-    if (
-      ![
-        ".html",
-        ".htm",
-        ".md",
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".webp",
-        ".gif",
-        ".svg",
-      ].includes(ext)
-    )
-      continue;
+    if (!extensions.has(ext)) continue;
     const scope = scopeOf(file, available);
     const local = scope ? file.slice(scope.length + 1) : file;
-    // Flow map screenshots are assets of flows/sitemap.html, not entries.
-    if (local.startsWith("flows/shots/")) continue;
-    const text = [".html", ".htm", ".md"].includes(ext)
-      ? readFileSync(join(root, file), "utf8")
-      : "";
+    const isPage = pages.has(ext);
+    const isDocument = documents.has(ext);
+    const format = isPage ? "html"
+      : ext === ".md" ? "markdown"
+      : ext === ".txt" ? "text"
+      : images.has(ext) ? "image"
+      : "asset";
+    const collection = local.includes("/") ? local.split("/")[0] : "documents";
+    const text = isPage || ext === ".md" ? readFileSync(join(root, file), "utf8") : "";
     let title = basename(file),
       sections: string[] = [],
       titled = false;
     if (ext === ".md") title = /^#\s+(.+)$/m.exec(text)?.[1] ?? title;
-    if (ext === ".html" || ext === ".htm") {
+    if (isPage) {
       const doc = parse(text);
       function walk(node: any) {
         // Only the document's own <title>, not one inside inline SVG.
@@ -247,14 +227,9 @@ export function buildCatalog(
       file,
       title,
       sections,
-      kind: local.includes("/") ? local.split("/")[0] : "documents",
+      kind: isDocument ? "documents" : isPage ? collection : "assets",
       scope,
-      format:
-        ext === ".md"
-          ? "markdown"
-          : [".html", ".htm"].includes(ext)
-            ? "html"
-            : "image",
+      format,
       status: file.split("/").includes("prototypes")
         ? undefined
         : /^status:\s*([^\s#]+)/m.exec(meta)?.[1],

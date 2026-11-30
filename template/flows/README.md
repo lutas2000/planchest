@@ -51,7 +51,7 @@ It has two parts.
 ```
 
 - `data-shot` is the page to capture, relative to the sitemap; `#id` captures one `section[data-page]` of a concept. On a page with a state machine, `data-preset="paused-halfway"` applies a preset, `data-state="paused"` picks a state and `data-context='{"gps":"lost"}'` merges into the context, in that order. `data-viewport="1440x900"` on the `<img>` or any ancestor changes the size (default 390x844).
-- `src` is where the PNG goes, under `flows/shots/`. Run `planchest shots` from the repo root after any screen in the map changes; it renders every `data-shot` with Playwright and overwrites the PNGs. Commit them with the change. The viewer does not list `flows/shots/` as entries.
+- `src` is where the PNG goes, under `flows/shots/`. Run `planchest shots` from the repo root after any screen in the map changes; it renders every `data-shot` with Playwright and overwrites the PNGs. Commit them with the change. The Viewer lists screenshots in the Assets collection.
 - A step with no page yet is `<li data-status="missing">` with `<figure><div class="empty">Not built yet</div></figure>` in place of a screenshot.
 
 The script fills in each area's counts, the index of areas and the All / Built / Not built filter, so leave `<span class="meta"></span>` and `<nav class="index"></nav>` empty. Copy the `<style>` and `<script>` below unchanged; the page is not a product screen and does not use `system/` tokens. It matches the Planchest diff report and viewer, in light and dark.

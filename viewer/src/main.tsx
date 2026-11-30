@@ -19,6 +19,7 @@ const groups = [
   "flows",
   "system",
   "documents",
+  "assets",
   "decisions",
   "sources",
 ];
@@ -616,11 +617,16 @@ function App() {
                   onFrames={(list) => (frames.current = list)}
                   onFrameLoad={frameLoaded}
                 />
-              ) : entry.format === "markdown" ? (
+              ) : entry.format === "markdown" || entry.format === "text" ? (
                 <div className="doc-scroll">
-                  <Document file={entry.file} onSelect={select} isEntry={isEntry} />
+                  <Document
+                    file={entry.file}
+                    plain={entry.format === "text"}
+                    onSelect={select}
+                    isEntry={isEntry}
+                  />
                 </div>
-              ) : (
+              ) : entry.format === "image" ? (
                 <div className="stage">
                   <img
                     className="image"
@@ -628,6 +634,8 @@ function App() {
                     alt={entry.title}
                   />
                 </div>
+              ) : (
+                <div className="empty">Use Open original to access this file.</div>
               )}
             </>
           )}
