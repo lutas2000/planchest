@@ -28,7 +28,7 @@ Confirm with the user, one question at a time where the repo does not answer it:
 
 ## Part 1: the library on main
 
-1. **Give the repo an entry page.** Without `index.html` at the root the site answers 404. Keep an existing Viewer entry or write a static homepage with relative links to `design-system.html`, the root documents, each available sitemap, and each product's or platform's `design-system.html`. Keep component, pattern and icon navigation in the design system overviews. Record this in `AGENTS.md` and verify the published entry, overview, and example links.
+1. **Give the repo an entry page.** Without `index.html` at the root the site answers 404. Write a static `index.html` that loads only `system/tokens/tokens.css` and has relative links to `design-system.html`, the root documents, each available sitemap, and each product's or platform's `design-system.html`. Keep component, pattern and icon navigation in the design system overviews. Record this in `AGENTS.md` and verify the published entry, overview, and example links.
 2. **Create the project.** Workers & Pages → Create → the **Pages** tab → Connect to Git → the repo. If the user lands on a Workers screen that asks for a deploy command such as `npx wrangler deploy`, they are in the wrong flow: go back and pick Pages. Settings: production branch `main`, framework preset none, build command empty, build output directory `/`.
 3. **Stop branch builds.** Project → Settings → Builds → Branch control → Preview branch: **None**. Automatic production deployments stay on. A commit whose message contains `[CF-Pages-Skip]` is not deployed.
 4. **Add the custom domain.** Project → Custom domains → Set up a domain.
