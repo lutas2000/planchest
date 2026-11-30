@@ -23,10 +23,11 @@ const groups = [
   "decisions",
   "sources",
 ];
-// Sentence case for collection and status names, which are lowercase ids.
-const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const label = (s: string) => s === "system" ? "Design System" : s.charAt(0).toUpperCase() + s.slice(1);
 const ROOT = ".";
 const scopeOf = (e: Entry) => e.scope || ROOT;
+const isDesignSystemPage = (e: Entry) =>
+  e.file === (e.scope ? `${e.scope}/design-system.html` : "design-system.html");
 const displayPath = (e: Entry) => e.format === "flow" ? e.file.slice(0, -"/FLOW.md".length) : e.file;
 const isSitemap = (e: Entry) => e.kind === "flows" && e.file.endsWith("flows/sitemap.html");
 /** Path shown under an entry: its scope, then the path inside its collection. */
@@ -474,6 +475,14 @@ function App() {
             </button>
             {groups.map((group) => {
               const items = entries.filter((e) => e.kind === group);
+              // Each scope's overview leads that scope's system pages; scopes
+              // stay together, the root first.
+              if (group === "system")
+                items.sort(
+                  (a, b) =>
+                    Number(scopeOf(a) > scopeOf(b)) - Number(scopeOf(a) < scopeOf(b)) ||
+                    Number(isDesignSystemPage(b)) - Number(isDesignSystemPage(a)),
+                );
               if (group === "flows")
                 items.sort((a, b) => Number(isSitemap(b)) - Number(isSitemap(a)));
               return (
@@ -530,7 +539,8 @@ function App() {
                         onClick={() => {
                           setQuery("");
                           setCategory("");
-                          const first = (g === "flows" && scoped.find(isSitemap)) ||
+                          const first = (g === "system" && scoped.find(isDesignSystemPage)) ||
+                            (g === "flows" && scoped.find(isSitemap)) ||
                             scoped.find((e) => e.kind === g)!;
                           select(first.file);
                         }}

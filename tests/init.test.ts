@@ -18,6 +18,7 @@ test("init copies the template, restores .gitignore and keeps existing files", (
     assert.ok(created.includes(".gitignore"));
     assert.ok(!existsSync(join(dir, "gitignore")));
     assert.ok(existsSync(join(dir, "system/tokens/tokens.css")));
+    assert.ok(existsSync(join(dir, "design-system.html")));
     assert.ok(existsSync(join(dir, "concepts/archive/.gitkeep")));
     // Brand files and icons are assets, not system code.
     assert.ok(existsSync(join(dir, "assets/brand/.gitkeep")));

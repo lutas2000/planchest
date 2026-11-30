@@ -154,10 +154,12 @@ function inventory(root: string): string[] {
   function scope(dir: string, top: boolean) {
     for (const item of visible(dir)) {
       const abs = join(dir, item.name);
-      // A scope root contributes its documents only; images and media come
-      // from collections such as assets/, not loose files beside DESIGN.md.
+      // A scope root contributes its documents and its design-system.html
+      // overview only; images and media come from collections such as
+      // assets/, not loose files beside DESIGN.md.
       if (item.isFile()) {
-        if (documents.has(extname(item.name).toLowerCase())) add(abs);
+        if (item.name === "design-system.html" || documents.has(extname(item.name).toLowerCase()))
+          add(abs);
       } else if (!item.isDirectory()) continue;
       else if (roots.has(item.name)) visit(abs);
       else if (top && item.name === "products") {
@@ -238,7 +240,8 @@ export function buildCatalog(
     const scope = scopeOf(file, available);
     const local = scope ? file.slice(scope.length + 1) : file;
     const [first, ...path] = local.split("/");
-    const collection = path.length ? first : "documents";
+    const collection = local === "design-system.html" ? "system"
+      : path.length ? first : "documents";
     const flow = collection === "flows" && path.length === 2 && path[1] === "FLOW.md";
     if (resources.has(ext)) continue;
     if (collection === "flows" && path[0] === "shots" && images.has(ext)) continue;
@@ -275,7 +278,8 @@ export function buildCatalog(
       title: (page?.title || heading) ?? (flow ? anchor : basename(file)),
       sections: page?.sections ?? [],
       // Pages and documents belong to their collection (documents at a scope
-      // root to "documents"); every other file is an asset.
+      // root to "documents", its design-system.html to "system"); every other
+      // file is an asset.
       kind: isPage || isDocument ? collection : "assets",
       scope,
       format,

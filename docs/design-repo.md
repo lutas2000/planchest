@@ -33,6 +33,7 @@ product-a/
 ├── DESIGN.md                  # Stitch format, complete (single source of truth)
 ├── CONTEXT.md                 # Vocabulary, business terms, audience and roles, forbidden words
 ├── BRAND.md                   # Logo usage, voice and tone, copy rules, naming
+├── design-system.html         # Browse typography, colors, components, patterns and icons
 │
 ├── system/                    # Materials
 │   ├── tokens/
@@ -94,6 +95,8 @@ product-a/
 └── decisions/                 # Decisions lifted out of PR discussions so they are not argued again
     └── 0001-no-modal-for-primary-flows.md
 ```
+
+The Viewer opens `design-system.html` from its **Design System** collection. This page uses the scope's token stylesheets and links to component examples, patterns and icon assets. A product or platform may provide its own scope-root overview for material specific to that scope. Its tokens are difference-only, so it links the inherited stylesheets first and its own after, for example `../../system/tokens/tokens.css` then `system/tokens/tokens.css` in `products/a/design-system.html`.
 
 ## Product line
 

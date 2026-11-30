@@ -14,6 +14,7 @@ Write in **English**: `SPEC.md`, `FLOW.md`, decisions, diff summaries, PR descri
 | `CONTEXT.md` | Domain vocabulary, audience, roles, forbidden words | Agents and people |
 | `BRAND.md` | Logo usage, voice and tone, copy rules, naming | Agents and people |
 | `system/` | Materials: tokens, components, patterns | Only through `system/`-level PRs |
+| `design-system.html` | Browsable typography, colors, components, patterns, and icons using the design system's source files | Agents, via the `planchest-organize` skill |
 | `assets/` | Materials that are files, not code: `brand/` (logos, brand imagery) and `icons/` | Agents and people, through PRs |
 | `concepts/` | Quick, unconstrained explorations for discussion | Agents, via the `planchest-concept` skill |
 | `prototypes/` | Rigorous, realistic, developer-ready screens | Agents, via the `planchest-prototype` skill |

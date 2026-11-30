@@ -190,6 +190,12 @@ test("catalog discovers product and platform scopes of a product line", () => {
     // A scope root contributes documents only, not loose images or media.
     write("root.png", "png");
     write("products/crm/demo.mp4", "mp4");
+    // Each scope root's design-system.html is its overview; other loose pages are not listed.
+    write("design-system.html", "<title>Overview</title>");
+    write("products/crm/design-system.html", "<title>CRM overview</title>");
+    write("products/crm/web/design-system.html", "<title>CRM web overview</title>");
+    write("index.html", "<title>Entry</title>");
+    write("products/crm/index.html", "<title>CRM entry</title>");
     write("products/crm/web/hero.svg", "<svg/>");
     const out = join(root, ".planchest/viewer");
     const byFile = new Map(publishViewer(root, out).entries.map((e) => [e.file, e]));
@@ -228,6 +234,9 @@ test("catalog discovers product and platform scopes of a product line", () => {
     assert.deepEqual(scoped("products/crm/web/prototypes/login/index.html"), ["products/crm/web", "prototypes"]);
     assert.deepEqual(scoped("web/concepts/home/index.html"), ["web", "concepts"]);
     assert.deepEqual(scoped("misc/DESIGN.md"), ["misc", "documents"]);
+    assert.deepEqual(scoped("design-system.html"), ["", "system"]);
+    assert.deepEqual(scoped("products/crm/design-system.html"), ["products/crm", "system"]);
+    assert.deepEqual(scoped("products/crm/web/design-system.html"), ["products/crm/web", "system"]);
     for (const file of [
       "sources/brand-guide.md",
       "system/components/card/SPEC.md",
@@ -250,6 +259,8 @@ test("catalog discovers product and platform scopes of a product line", () => {
       "root.png",
       "products/crm/demo.mp4",
       "products/crm/web/hero.svg",
+      "index.html",
+      "products/crm/index.html",
     ])
       assert.equal(byFile.has(file), false, file);
   } finally {
