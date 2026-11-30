@@ -152,9 +152,10 @@ function inventory(root: string): string[] {
   function scope(dir: string, top: boolean) {
     for (const item of visible(dir)) {
       const abs = join(dir, item.name);
+      // A scope root contributes its documents only; images and media come
+      // from collections such as assets/, not loose files beside DESIGN.md.
       if (item.isFile()) {
-        const ext = extname(item.name).toLowerCase();
-        if (documents.has(ext) || images.has(ext) || media.has(ext)) add(abs);
+        if (documents.has(extname(item.name).toLowerCase())) add(abs);
       } else if (!item.isDirectory()) continue;
       else if (roots.has(item.name)) visit(abs);
       else if (top && item.name === "products") {

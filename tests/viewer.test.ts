@@ -181,6 +181,10 @@ test("catalog discovers product and platform scopes of a product line", () => {
     write("lower/prototypes/x/index.html", "<title>Lowercase</title>");
     write("linked/prototypes/x/index.html", "<title>Linked</title>");
     symlinkSync(join(root, "DESIGN.md"), join(root, "linked/DESIGN.md"));
+    // A scope root contributes documents only, not loose images or media.
+    write("root.png", "png");
+    write("products/crm/demo.mp4", "mp4");
+    write("products/crm/web/hero.svg", "<svg/>");
     const byFile = new Map(buildCatalog(root).entries.map((e) => [e.file, e]));
     const scoped = (file: string) => {
       const e = byFile.get(file);
@@ -222,6 +226,9 @@ test("catalog discovers product and platform scopes of a product line", () => {
       "lower/design.md",
       "lower/prototypes/x/index.html",
       "linked/prototypes/x/index.html",
+      "root.png",
+      "products/crm/demo.mp4",
+      "products/crm/web/hero.svg",
     ])
       assert.equal(byFile.has(file), false, file);
   } finally {
