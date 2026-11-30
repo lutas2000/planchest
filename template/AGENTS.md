@@ -32,7 +32,7 @@ Platform directories (`web/`, `mobile/`) are optional. When present, each holds 
 3. **Every artifact directory has a `SPEC.md`** that explains why; HTML says what it looks like. Concepts start with `status: draft | review | approved | archived`. Prototypes are developer-ready by definition: omit `status` and include `HANDOFF.md` in the same change. PR review still applies.
 4. **Concepts are archived, never promoted.** After the discussion ends, move the concept to `concepts/archive/`, set `status: archived`, and record the outcome and the PR link in its `SPEC.md`. A prototype is a fresh implementation built from the concept, not an edit of it.
 5. **New tokens and components go through `system/` first.** If a prototype needs something the system lacks, open a PR that adds it to `system/` (with `SPEC.md` and `examples.html`), then use it.
-6. **Review happens in pull requests.** Every concept and every prototype change is a PR with a Planchest diff report attached. Rejections stay in the PR; durable decisions move to `decisions/`.
+6. **Review happens in pull requests.** Every concept and every prototype change is a PR with a Planchest diff report attached. Whoever opens the PR runs `planchest-review` and writes the diff summary into the PR description (the `planchest-diff` skill); CI only publishes the report. Rejections stay in the PR; durable decisions move to `decisions/`.
 
 ## Working here
 

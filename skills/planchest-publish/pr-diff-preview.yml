@@ -2,6 +2,7 @@
 # When a PR is opened, reopened or gets new commits, render `planchest diff` between the
 # PR's merge base and its head, deploy the report to the `pr-<number>` branch of a
 # Cloudflare Pages Direct Upload project, and keep one comment on the PR with the link.
+# The summary comes from the PR description, where the agent that opened the PR wrote it.
 # When the PR is closed or merged, delete every preview deployment of that PR.
 # Only `pull_request` triggers it: pushing a branch without a PR does nothing.
 # Set-up: the planchest-publish skill.
@@ -9,7 +10,8 @@ name: PR diff preview
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, closed]
+    # `edited` picks up a rewritten summary in the PR description.
+    types: [opened, reopened, synchronize, edited, closed]
 
 concurrency:
   group: pr-diff-preview-${{ github.event.pull_request.number }}
@@ -25,14 +27,17 @@ env:
 
 jobs:
   preview:
-    # Secrets are not available to PRs from forks.
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    # Secrets are not available to PRs from forks. An edit that leaves the
+    # description alone (a new title, a new base) changes nothing in the report.
+    if: >-
+      github.event.action != 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action != 'edited' || github.event.changes.body != null)
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     env:
-      HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -73,30 +78,18 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           node .planchest/tool/bin/planchest.js diff "$base" HEAD --out .planchest/diff
 
-      # Steps 2-4 of the planchest-diff skill (summary.html) need Claude.
-      # Skipped when neither ANTHROPIC_API_KEY nor CLAUDE_CODE_OAUTH_TOKEN is set; the report is published either way.
-      - name: Write the summary
-        if: env.HAS_CLAUDE == 'true'
-        continue-on-error: true
+      # The agent that opened the PR wrote the summary into the PR description
+      # (the planchest-diff skill, step 5), between the two markers below.
+      # Copy it into the report. Links in the description point at this
+      # report's address; on the report page they become plain #<file> hashes.
+      - name: Take the summary from the PR description
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          BASE: ${{ steps.diff.outputs.base }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
-          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
-          npm install -g @anthropic-ai/claude-code
-          cat > "$RUNNER_TEMP/prompt.md" <<EOF
-          You are writing the visual diff summary for PR #$PR_NUMBER ("$PR_TITLE") in CI.
-
-          1. Read .planchest/tool/skills/planchest-diff/SKILL.md and follow its steps 2 to 4. The report is already in .planchest/diff/; do not run planchest diff again.
-          2. There is no browser here: read the HTML in .planchest/diff/a/ and .planchest/diff/b/ directly, with git diff $BASE HEAD for specs and tokens.
-          3. Write only .planchest/diff/summary.html and change nothing else. Write in the language AGENTS.md names under "Working language". The review skill has not run here, so the Checks section says it was not run.
-          EOF
-          claude -p --model sonnet --max-budget-usd 1 \
-            --allowedTools "Read,Glob,Grep,Write,Bash(git diff:*),Bash(git log:*)" \
-            < "$RUNNER_TEMP/prompt.md"
+          url="https://$PREVIEW_BRANCH.$PAGES_PROJECT.pages.dev/"
+          printf '%s\n' "$PR_BODY" | tr -d '\r' \
+            | awk '/<!-- planchest-summary -->/{on=1; next} /<!-- \/planchest-summary -->/{on=0} on' \
+            | sed "s|href=\"$url#|href=\"#|g" > .planchest/diff/summary.html
 
       - name: Deploy to Cloudflare Pages
         env:
@@ -127,11 +120,8 @@ jobs:
             jq -r --arg a "${BASE:0:7}" --arg b "${HEAD_SHA:0:7}" '.comparison.counts
               | "Pages: \(.changed) changed, \(.added) added, \(.removed) removed, \(.unchanged) unchanged. Comparing `\($a)` → `\($b)`."' "$report"
             echo
-            if [ -s .planchest/diff/summary.html ]; then
-              # The summary links to #<file>, which lives on the report page.
-              sed "s|href=\"#|href=\"$url#|g" .planchest/diff/summary.html
-            else
-              echo "No summary: no Claude key is set, or writing it failed."
+            if [ ! -s .planchest/diff/summary.html ]; then
+              echo 'No summary: the PR description has no `<!-- planchest-summary -->` block. The planchest-diff skill writes one.'
             fi
           } > "$body"
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
