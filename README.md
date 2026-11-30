@@ -133,6 +133,8 @@ node bin/planchest.js view examples/stride/a
 
 `planchest view [dir]` generates a snapshot in `.planchest/viewer` and serves it on loopback. Use `--port` to choose a port, `--out` to choose an output directory, or `--build` to export without starting the server. The output can be hosted as a static directory, including under a URL subpath. Rerun the command after changing repository files.
 
+Documents and Decisions list Markdown files. Specifications appear with the pages they describe. Flows lists the sitemap and each journey defined in `flows/<journey>/FLOW.md`, with a link to its sitemap section when one exists. Assets lists images, fonts, audio and video. Sitemap screenshots, stylesheets, scripts and JSON remain available to the pages that use them.
+
 The Viewer uses an isolated iframe for HTML previews. Open the original page when a prototype needs origin storage or fetch access. The shell is built with React and Tailwind; design repositories continue to use plain HTML and Markdown.
 
 The **Design System** collection opens a scope's `design-system.html` overview when available. The overview shows typography, colors, components, patterns and icons. The source files live in the existing `system/` and `assets/` directories.

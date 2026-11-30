@@ -13,6 +13,7 @@ const GAP = 24;
  */
 export function Preview({
   entry,
+  anchor,
   viewports,
   fill,
   zoom,
@@ -20,6 +21,7 @@ export function Preview({
   onFrameLoad,
 }: {
   entry: Entry;
+  anchor?: string;
   viewports: Viewport[];
   fill: boolean;
   zoom: string;
@@ -31,6 +33,8 @@ export function Preview({
   const frames = useRef<(HTMLIFrameElement | null)[]>([]);
   const [fit, setFit] = useState(1);
   const [loaded, setLoaded] = useState<Record<number, boolean>>({});
+  const [fragment, setFragment] = useState<{ html: string } | { error: string }>();
+  const source = asset(entry.file);
   const count = fill ? 1 : viewports.length;
   const totalWidth =
     viewports.reduce((sum, v) => sum + v.width, 0) +
@@ -39,6 +43,31 @@ export function Preview({
   useEffect(() => {
     setLoaded({});
   }, [entry.file]);
+  useEffect(() => {
+    if (!entry.fragmentStyles) return;
+    const controller = new AbortController();
+    const url = new URL(source, location.href);
+    fetch(url, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error("Preview unavailable");
+        const head = document.createElement("head");
+        const base = document.createElement("base");
+        base.href = url.href;
+        head.append(base);
+        for (const href of entry.fragmentStyles!) {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.setAttribute("href", href);
+          head.append(link);
+        }
+        const body = await response.text();
+        setFragment({ html: '<!doctype html><meta charset="utf-8">' + head.innerHTML + body });
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setFragment({ error: error.message });
+      });
+    return () => controller.abort();
+  }, [entry.fragmentStyles, source]);
   useEffect(() => {
     frames.current.length = count;
     onFrames(frames.current);
@@ -62,20 +91,25 @@ export function Preview({
   const scale = zoom === "fit" ? fit : Number(zoom);
   const frame = (index: number, style: CSSProperties) => (
     <div className="frame" style={style}>
-      {!loaded[index] && <span className="loading">Loading preview…</span>}
-      <iframe
+      {!loaded[index] && (
+        <span className="loading">
+          {fragment && "error" in fragment ? fragment.error : "Loading preview…"}
+        </span>
+      )}
+      {(!entry.fragmentStyles || (fragment && "html" in fragment)) && <iframe
         key={entry.file}
         ref={(el) => {
           frames.current[index] = el;
         }}
         title={entry.title}
-        src={asset(entry.file)}
+        src={entry.fragmentStyles ? undefined : source + (anchor ? "#" + encodeURIComponent(anchor) : "")}
+        srcDoc={fragment && "html" in fragment ? fragment.html : undefined}
         sandbox="allow-scripts allow-forms"
         onLoad={(e) => {
           setLoaded((l) => ({ ...l, [index]: true }));
           onFrameLoad(e.currentTarget);
         }}
-      />
+      />}
     </div>
   );
   if (fill)
