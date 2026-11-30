@@ -218,7 +218,7 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
   assert.equal((await hash(page)).file, "design-system.html");
   // Each scope's overview leads its own system pages; scopes stay together.
   const system = page.locator("nav section", { has: page.getByRole("heading", { name: /^Design System/ }) });
-  assert.deepEqual(await system.locator("button.item").evaluateAll((items) => items.map((i) => i.title)), [
+  assert.deepEqual(await system.locator("button.item").evaluateAll((items) => items.map((i) => i.getAttribute("title"))), [
     "design-system.html",
     "system/components/card/examples.html",
     "web/design-system.html",
