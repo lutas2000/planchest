@@ -331,6 +331,9 @@ function App() {
   const isArchived = (e: Entry) =>
     e.file.includes("/archive/") || e.status === "archived";
   const active = catalog?.entries.filter((e) => !isArchived(e)) ?? [];
+  const inScope = (e: Entry) => !scope || scopeOf(e) === scope;
+  // Active entries in the chosen scope: what the counts and cards describe.
+  const scoped = active.filter(inScope);
   const isEntry = (f: string) => !!catalog?.entries.some((e) => e.file === f);
   const entries =
     catalog?.entries.filter(
@@ -338,7 +341,7 @@ function App() {
         (category === "archived"
           ? isArchived(e)
           : !isArchived(e) && (!category || e.kind === category)) &&
-        (!scope || scopeOf(e) === scope) &&
+        inScope(e) &&
         `${e.title} ${e.file} ${e.status ?? ""} ${e.sections.join(" ")}`
           .toLowerCase()
           .includes(query.toLowerCase()),
@@ -346,7 +349,7 @@ function App() {
   const scopes = [...new Set(catalog?.entries.map(scopeOf) ?? [])].sort();
   const statuses = ["draft", "review", "approved"];
   const statusCounts = statuses
-    .map((s) => [s, active.filter((e) => e.status === s).length] as const)
+    .map((s) => [s, scoped.filter((e) => e.status === s).length] as const)
     .filter(([, n]) => n > 0);
   const zooms: Option<string>[] = [
     { value: "fit", label: "Fit" },
@@ -434,7 +437,7 @@ function App() {
               >
                 <option value="">All collections</option>
                 {groups
-                  .filter((g) => active.some((e) => e.kind === g))
+                  .filter((g) => g === category || scoped.some((e) => e.kind === g))
                   .map((g) => (
                     <option key={g} value={g}>
                       {label(g)}
@@ -507,14 +510,14 @@ function App() {
             <div className="overview">
               <h1>{catalog.name}</h1>
               <p className="none">
-                {active.length} files. Snapshot generated{" "}
+                {scoped.length} files. Snapshot generated{" "}
                 {new Date(catalog.generatedAt).toLocaleString()}; rerun{" "}
                 <code>planchest view</code> to refresh.
               </p>
               <h2>Collections</h2>
               <div className="cards">
                 {groups.map((g) => {
-                  const count = active.filter((e) => e.kind === g).length;
+                  const count = scoped.filter((e) => e.kind === g).length;
                   return (
                     count > 0 && (
                       <button
@@ -522,7 +525,7 @@ function App() {
                         onClick={() => {
                           setQuery("");
                           setCategory("");
-                          select(active.find((e) => e.kind === g)!.file);
+                          select(scoped.find((e) => e.kind === g)!.file);
                         }}
                       >
                         <span>{label(g)}</span>

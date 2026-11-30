@@ -178,3 +178,43 @@ test("the Viewer filters documents and assets and renders SVG and plain text", a
   await library.getByRole("button", { name: /Design notes/ }).click();
   await page.getByRole("main").getByRole("heading", { name: "Design notes" }).waitFor();
 });
+
+test("the Viewer's overview counts and opens collections in the chosen scope", async (t) => {
+  let browser: Browser;
+  try {
+    browser = await launchBrowser(process.cwd());
+  } catch {
+    t.skip("Chromium is not installed");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "planchest-viewer-scope-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => browser.close());
+  const source = join(root, "source");
+  const write = (file: string, text: string) => {
+    mkdirSync(join(source, file, ".."), { recursive: true });
+    writeFileSync(join(source, file), text);
+  };
+  write("DESIGN.md", "# Root design");
+  write("system/components/card/examples.html", "<title>Card</title>");
+  write("concepts/root/index.html", "<title>Root concept</title>");
+  write("web/DESIGN.md", "# Web design");
+  write("web/concepts/home/index.html", "<title>Web concept</title>");
+  const out = join(root, "viewer");
+  publishViewer(source, out);
+  const { server, url } = await serve(out, 0);
+  t.after(() => server.close());
+
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  await page.goto(url);
+  const cards = page.locator(".overview .cards button");
+  await cards.first().waitFor();
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "System\n1", "Documents\n2"]);
+
+  await page.getByRole("combobox", { name: "Filter scope" }).selectOption("web");
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n1", "Documents\n1"]);
+  assert.match(await page.locator(".overview p").first().innerText(), /^2 files\./);
+  await cards.filter({ hasText: "Concepts" }).click();
+  await page.waitForFunction(() => location.hash.includes("file="));
+  assert.equal((await hash(page)).file, "web/concepts/home/index.html");
+});
