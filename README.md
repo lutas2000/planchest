@@ -134,3 +134,5 @@ node bin/planchest.js view examples/stride/a
 `planchest view [dir]` generates a snapshot in `.planchest/viewer` and serves it on loopback. Use `--port` to choose a port, `--out` to choose an output directory, or `--build` to export without starting the server. The output can be hosted as a static directory, including under a URL subpath. Rerun the command after changing repository files.
 
 The Viewer uses an isolated iframe for HTML previews. Open the original page when a prototype needs origin storage or fetch access. The shell is built with React and Tailwind; design repositories continue to use plain HTML and Markdown.
+
+The **Design System** collection opens a scope's `design-system.html` overview when available. The overview shows typography, colors, components and icons. The source files live in the existing `system/` and `assets/` directories.

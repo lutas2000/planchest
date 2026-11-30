@@ -196,6 +196,7 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
     writeFileSync(join(source, file), text);
   };
   write("DESIGN.md", "# Root design");
+  write("design-system.html", "<title>System overview</title><section id=typography>Typography</section>");
   write("system/components/card/examples.html", "<title>Card</title>");
   write("concepts/root/index.html", "<title>Root concept</title>");
   write("web/DESIGN.md", "# Web design");
@@ -209,7 +210,12 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
   await page.goto(url);
   const cards = page.locator(".overview .cards button");
   await cards.first().waitFor();
-  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "System\n1", "Documents\n2"]);
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "Design System\n2", "Documents\n2"]);
+  await cards.filter({ hasText: "Design System" }).click();
+  await page.frameLocator("main iframe").getByText("Typography").waitFor();
+  assert.equal((await hash(page)).file, "design-system.html");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await cards.first().waitFor();
 
   await page.getByRole("combobox", { name: "Filter scope" }).selectOption("web");
   assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n1", "Documents\n1"]);

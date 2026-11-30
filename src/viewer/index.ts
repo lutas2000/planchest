@@ -152,10 +152,9 @@ function inventory(root: string): string[] {
   function scope(dir: string, top: boolean) {
     for (const item of visible(dir)) {
       const abs = join(dir, item.name);
-      // A scope root contributes its documents only; images and media come
-      // from collections such as assets/, not loose files beside DESIGN.md.
       if (item.isFile()) {
-        if (documents.has(extname(item.name).toLowerCase())) add(abs);
+        if (item.name === "design-system.html" || documents.has(extname(item.name).toLowerCase()))
+          add(abs);
       } else if (!item.isDirectory()) continue;
       else if (roots.has(item.name)) visit(abs);
       else if (top && item.name === "products") {
@@ -203,7 +202,8 @@ export function buildCatalog(
       : ext === ".txt" ? "text"
       : images.has(ext) ? "image"
       : "asset";
-    const collection = local.includes("/") ? local.split("/")[0] : "documents";
+    const collection = local === "design-system.html" ? "system"
+      : local.includes("/") ? local.split("/")[0] : "documents";
     const text = isPage || ext === ".md" ? readFileSync(join(root, file), "utf8") : "";
     let title = basename(file),
       sections: string[] = [],

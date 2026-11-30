@@ -23,10 +23,11 @@ const groups = [
   "decisions",
   "sources",
 ];
-// Sentence case for collection and status names, which are lowercase ids.
-const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const label = (s: string) => s === "system" ? "Design System" : s.charAt(0).toUpperCase() + s.slice(1);
 const ROOT = ".";
 const scopeOf = (e: Entry) => e.scope || ROOT;
+const isDesignSystemPage = (e: Entry) =>
+  e.file === (e.scope ? `${e.scope}/design-system.html` : "design-system.html");
 /** Path shown under an entry: its scope, then the path inside its collection. */
 function where(e: Entry) {
   const inScope = e.scope ? e.file.slice(e.scope.length + 1) : e.file;
@@ -471,6 +472,8 @@ function App() {
             </button>
             {groups.map((group) => {
               const items = entries.filter((e) => e.kind === group);
+              if (group === "system")
+                items.sort((a, b) => Number(isDesignSystemPage(b)) - Number(isDesignSystemPage(a)));
               return (
                 items.length > 0 && (
                   <section key={group}>
@@ -525,7 +528,8 @@ function App() {
                         onClick={() => {
                           setQuery("");
                           setCategory("");
-                          select(scoped.find((e) => e.kind === g)!.file);
+                          const overview = g === "system" ? scoped.find(isDesignSystemPage) : undefined;
+                          select((overview ?? scoped.find((e) => e.kind === g)!).file);
                         }}
                       >
                         <span>{label(g)}</span>
