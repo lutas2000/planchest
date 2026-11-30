@@ -23,7 +23,7 @@ The repo's layout and rules are in its `AGENTS.md`; the reasoning is in Planches
    - Colours, type, spacing, radii → `DESIGN.md` front matter.
    - Visual rules and reasoning → `DESIGN.md` sections (Overview … Do's and Don'ts). Write rules an agent can act on: "primary colour only on the one main action per screen", not "use colour thoughtfully".
    - Terms, roles, audience, business rules, forbidden words → `CONTEXT.md`.
-   - Logo rules, voice and tone, copy rules → `BRAND.md`; logo files → `system/brand/`.
+   - Logo rules, voice and tone, copy rules → `BRAND.md`; logo files → `assets/brand/`; icon files → `assets/icons/`. A repo that still keeps them in `system/brand/` or `system/icons/` moves them to `assets/` in the same PR and updates the paths that reference them.
    - Recurring UI pieces → `system/components/<name>/` with all five files, and a row in `INDEX.md`. Recurring compositions → `system/patterns/`.
 
    When sources disagree, sort the disagreement first. **Trivial** (a rounding difference, an older copy of the same value, a typo): take the most recent authoritative source and list it in the PR description. **Not trivial** (two different primaries, two names for the same thing, two navigation models, a rule and a screen that breaks it): do not pick. Collect these and run the `planchest-conflict` skill before writing the files, so the user decides with both versions in front of them.

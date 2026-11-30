@@ -19,11 +19,20 @@ const groups = [
   "flows",
   "system",
   "documents",
+  "assets",
   "decisions",
   "sources",
 ];
 // Sentence case for collection and status names, which are lowercase ids.
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const ROOT = ".";
+const scopeOf = (e: Entry) => e.scope || ROOT;
+/** Path shown under an entry: its scope, then the path inside its collection. */
+function where(e: Entry) {
+  const inScope = e.scope ? e.file.slice(e.scope.length + 1) : e.file;
+  const inKind = inScope.startsWith(e.kind + "/") ? inScope.slice(e.kind.length + 1) : inScope;
+  return e.scope ? `${e.scope} · ${inKind}` : inKind;
+}
 // Used when the design repo's planchest.json does not list viewports.
 const defaultViewports: Viewport[] = [
   { id: "Mobile", label: "Mobile", width: 390, height: 844 },
@@ -51,6 +60,8 @@ function App() {
   const [query, setQuery] = useState("");
   // "" shows every active collection; "archived" shows archived files only.
   const [category, setCategory] = useState("");
+  // "" shows every scope; ROOT stands for the repo root's own scope "".
+  const [scope, setScope] = useState("");
   const [details, setDetails] = useState(innerWidth >= 1024);
   const [nav, setNav] = useState(innerWidth >= 768);
   // No choice stored: follow the system, as the diff report does.
@@ -320,6 +331,9 @@ function App() {
   const isArchived = (e: Entry) =>
     e.file.includes("/archive/") || e.status === "archived";
   const active = catalog?.entries.filter((e) => !isArchived(e)) ?? [];
+  const inScope = (e: Entry) => !scope || scopeOf(e) === scope;
+  // Active entries in the chosen scope: what the counts and cards describe.
+  const scoped = active.filter(inScope);
   const isEntry = (f: string) => !!catalog?.entries.some((e) => e.file === f);
   const entries =
     catalog?.entries.filter(
@@ -327,13 +341,15 @@ function App() {
         (category === "archived"
           ? isArchived(e)
           : !isArchived(e) && (!category || e.kind === category)) &&
+        inScope(e) &&
         `${e.title} ${e.file} ${e.status ?? ""} ${e.sections.join(" ")}`
           .toLowerCase()
           .includes(query.toLowerCase()),
     ) ?? [];
+  const scopes = [...new Set(catalog?.entries.map(scopeOf) ?? [])].sort();
   const statuses = ["draft", "review", "approved"];
   const statusCounts = statuses
-    .map((s) => [s, active.filter((e) => e.status === s).length] as const)
+    .map((s) => [s, scoped.filter((e) => e.status === s).length] as const)
     .filter(([, n]) => n > 0);
   const zooms: Option<string>[] = [
     { value: "fit", label: "Fit" },
@@ -421,7 +437,7 @@ function App() {
               >
                 <option value="">All collections</option>
                 {groups
-                  .filter((g) => active.some((e) => e.kind === g))
+                  .filter((g) => g === category || scoped.some((e) => e.kind === g))
                   .map((g) => (
                     <option key={g} value={g}>
                       {label(g)}
@@ -431,6 +447,20 @@ function App() {
                   <option value="archived">Archived</option>
                 )}
               </select>
+              {scopes.length > 1 && (
+                <select
+                  aria-label="Filter scope"
+                  value={scope}
+                  onChange={(e) => setScope(e.target.value)}
+                >
+                  <option value="">All scopes</option>
+                  {scopes.map((s) => (
+                    <option key={s} value={s}>
+                      {s === ROOT ? "Root" : s}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <button
               className="item"
@@ -458,7 +488,7 @@ function App() {
                       >
                         {e.status && <span className="status">{e.status}</span>}
                         {e.title}
-                        <small>{e.file.replace(group + "/", "")}</small>
+                        <small>{where(e)}</small>
                       </button>
                     ))}
                   </section>
@@ -480,14 +510,14 @@ function App() {
             <div className="overview">
               <h1>{catalog.name}</h1>
               <p className="none">
-                {active.length} files. Snapshot generated{" "}
+                {scoped.length} files. Snapshot generated{" "}
                 {new Date(catalog.generatedAt).toLocaleString()}; rerun{" "}
                 <code>planchest view</code> to refresh.
               </p>
               <h2>Collections</h2>
               <div className="cards">
                 {groups.map((g) => {
-                  const count = active.filter((e) => e.kind === g).length;
+                  const count = scoped.filter((e) => e.kind === g).length;
                   return (
                     count > 0 && (
                       <button
@@ -495,7 +525,7 @@ function App() {
                         onClick={() => {
                           setQuery("");
                           setCategory("");
-                          select(active.find((e) => e.kind === g)!.file);
+                          select(scoped.find((e) => e.kind === g)!.file);
                         }}
                       >
                         <span>{label(g)}</span>
@@ -590,11 +620,16 @@ function App() {
                   onFrames={(list) => (frames.current = list)}
                   onFrameLoad={frameLoaded}
                 />
-              ) : entry.format === "markdown" ? (
+              ) : entry.format === "markdown" || entry.format === "text" ? (
                 <div className="doc-scroll">
-                  <Document file={entry.file} onSelect={select} isEntry={isEntry} />
+                  <Document
+                    file={entry.file}
+                    plain={entry.format === "text"}
+                    onSelect={select}
+                    isEntry={isEntry}
+                  />
                 </div>
-              ) : (
+              ) : entry.format === "image" ? (
                 <div className="stage">
                   <img
                     className="image"
@@ -602,6 +637,8 @@ function App() {
                     alt={entry.title}
                   />
                 </div>
+              ) : (
+                <div className="empty">Use Open original to access this file.</div>
               )}
             </>
           )}

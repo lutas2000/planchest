@@ -1,6 +1,6 @@
 # Interview script: brand
 
-Writes `BRAND.md` and copies logo files into `system/brand/`. Ask in this order. Each round is one message.
+Writes `BRAND.md` and copies logo files into `assets/brand/`. Ask in this order. Each round is one message.
 
 ## Round 1. Name and naming
 
@@ -34,7 +34,7 @@ Writes `BRAND.md` and copies logo files into `system/brand/`. Ask in this order.
 13. Which file goes on which background? Minimum size? Clear space around it?
 14. What must never be done with it (recolour, rotate, put on a photo, add a tagline)?
 
-→ Logo; files copied into `system/brand/`.
+→ Logo; files copied into `assets/brand/`.
 
 ## Round 5. Examples
 

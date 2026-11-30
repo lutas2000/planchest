@@ -65,6 +65,7 @@ aside .document h2 { font-size: 12px; color: var(--muted); margin: 24px 0 8px; }
 .document ol { list-style: decimal; }
 .document li + li { margin-top: 4px; }
 .document pre { overflow: auto; padding: 12px 16px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); margin: 0 0 12px; }
+.document .plain-text { white-space: pre-wrap; }
 .document pre code { padding: 0; background: none; }
 .document table { display: block; overflow: auto; border-collapse: collapse; margin: 0 0 12px; font-size: 13px; }
 .document th, .document td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }

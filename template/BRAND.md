@@ -1,6 +1,6 @@
 # Brand
 
-Brand material that is not a visual token. Visual tokens live in `DESIGN.md`; logo files live in `system/brand/`.
+Brand material that is not a visual token. Visual tokens live in `DESIGN.md`; logo files live in `assets/brand/`.
 
 ## Name and naming
 
