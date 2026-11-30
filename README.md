@@ -135,4 +135,4 @@ node bin/planchest.js view examples/stride/a
 
 The Viewer uses an isolated iframe for HTML previews. Open the original page when a prototype needs origin storage or fetch access. The shell is built with React and Tailwind; design repositories continue to use plain HTML and Markdown.
 
-The **Design System** collection opens a scope's `design-system.html` overview when available. The overview shows typography, colors, components and icons. The source files live in the existing `system/` and `assets/` directories.
+The **Design System** collection opens a scope's `design-system.html` overview when available. The overview shows typography, colors, components, patterns and icons. The source files live in the existing `system/` and `assets/` directories.
