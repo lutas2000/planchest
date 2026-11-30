@@ -176,6 +176,11 @@ test("catalog discovers product and platform scopes of a product line", () => {
     write("web/concepts/home/index.html", "<title>Home</title>");
     write("misc/DESIGN.md");
     write("misc/page.html", "<title>Platform without collections</title>");
+    // Not platforms: the name must be exactly DESIGN.md, in a real file.
+    write("lower/design.md");
+    write("lower/prototypes/x/index.html", "<title>Lowercase</title>");
+    write("linked/prototypes/x/index.html", "<title>Linked</title>");
+    symlinkSync(join(root, "DESIGN.md"), join(root, "linked/DESIGN.md"));
     const byFile = new Map(buildCatalog(root).entries.map((e) => [e.file, e]));
     const scoped = (file: string) => {
       const e = byFile.get(file);
@@ -214,6 +219,9 @@ test("catalog discovers product and platform scopes of a product line", () => {
     for (const file of [
       "products/crm/scratch/page.html",
       "misc/page.html",
+      "lower/design.md",
+      "lower/prototypes/x/index.html",
+      "linked/prototypes/x/index.html",
     ])
       assert.equal(byFile.has(file), false, file);
   } finally {

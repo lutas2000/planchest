@@ -133,6 +133,11 @@ function inventory(root: string): string[] {
     readdirSync(dir, { withFileTypes: true }).filter(
       (item) => !item.name.startsWith(".") && item.name !== "node_modules" && !item.isSymbolicLink(),
     );
+  // A platform directory has its own DESIGN.md: exactly that name, a real
+  // file, so the result does not depend on the file system's case rules and
+  // matches `scopeOf`, which only sees the listed files.
+  const isScope = (dir: string) =>
+    visible(dir).some((item) => item.isFile() && item.name === "DESIGN.md");
   const add = (abs: string) => {
     if (extensions.has(extname(abs).toLowerCase()))
       files.push(relative(root, abs).split("\\").join("/"));
@@ -155,7 +160,7 @@ function inventory(root: string): string[] {
       else if (top && item.name === "products") {
         for (const product of visible(abs))
           if (product.isDirectory()) scope(join(abs, product.name), false);
-      } else if (existsSync(join(abs, "DESIGN.md"))) scope(abs, false);
+      } else if (isScope(abs)) scope(abs, false);
     }
   }
   scope(root, true);
@@ -173,6 +178,11 @@ export function scopeOf(file: string, files: Set<string>): string {
   return parts.slice(0, depth).join("/");
 }
 const HTML_NS = "http://www.w3.org/1999/xhtml";
+/**
+ * `files` defaults to the repo's inventory. A list passed in must include each
+ * platform directory's `DESIGN.md`, or that directory's files are not given
+ * its scope.
+ */
 export function buildCatalog(
   root: string,
   files: string[] = inventory(resolve(root)),
