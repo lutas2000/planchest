@@ -227,7 +227,9 @@ export function buildCatalog(
       file,
       title,
       sections,
-      kind: isDocument ? "documents" : isPage ? collection : "assets",
+      // Pages and documents belong to their collection (documents at a scope
+      // root to "documents"); every other file is an asset.
+      kind: isPage || isDocument ? collection : "assets",
       scope,
       format,
       status: file.split("/").includes("prototypes")
