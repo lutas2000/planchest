@@ -66,13 +66,12 @@ test("paths that climb above the repo stay inside it", () => {
   }
 });
 
-test("flow map screenshots appear in the Assets collection", () => {
+test("flow map screenshots do not appear in the Assets collection", () => {
   const root = repo("<title>Sitemap</title>");
   try {
     writeFileSync(join(root, "flows/shots/a.png"), "");
     const entries = buildCatalog(root).entries.map((e) => [e.file, e.kind]);
     assert.deepEqual(entries, [
-      ["flows/shots/a.png", "assets"],
       ["flows/sitemap.html", "flows"],
     ]);
   } finally {

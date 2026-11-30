@@ -27,9 +27,12 @@ const groups = [
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const ROOT = ".";
 const scopeOf = (e: Entry) => e.scope || ROOT;
+const displayPath = (e: Entry) => e.format === "flow" ? e.file.slice(0, -"/FLOW.md".length) : e.file;
+const isSitemap = (e: Entry) => e.kind === "flows" && e.file.endsWith("flows/sitemap.html");
 /** Path shown under an entry: its scope, then the path inside its collection. */
 function where(e: Entry) {
-  const inScope = e.scope ? e.file.slice(e.scope.length + 1) : e.file;
+  const path = displayPath(e);
+  const inScope = e.scope ? path.slice(e.scope.length + 1) : path;
   const inKind = inScope.startsWith(e.kind + "/") ? inScope.slice(e.kind.length + 1) : inScope;
   return e.scope ? `${e.scope} · ${inKind}` : inKind;
 }
@@ -153,8 +156,8 @@ function App() {
     else location.hash = next.toString();
     setRoute(next);
   };
-  const select = (file: string) => {
-    update({ file, state: "", ctx: "" });
+  const select = (file: string, anchor = "") => {
+    update({ file, anchor, state: "", ctx: "" });
     if (innerWidth < 768) setNav(false);
   };
   const file = route.get("file"),
@@ -471,6 +474,8 @@ function App() {
             </button>
             {groups.map((group) => {
               const items = entries.filter((e) => e.kind === group);
+              if (group === "flows")
+                items.sort((a, b) => Number(isSitemap(b)) - Number(isSitemap(a)));
               return (
                 items.length > 0 && (
                   <section key={group}>
@@ -484,7 +489,7 @@ function App() {
                         aria-current={e.file === file}
                         key={e.file}
                         onClick={() => select(e.file)}
-                        title={e.file}
+                        title={displayPath(e)}
                       >
                         {e.status && <span className="status">{e.status}</span>}
                         {e.title}
@@ -525,7 +530,9 @@ function App() {
                         onClick={() => {
                           setQuery("");
                           setCategory("");
-                          select(scoped.find((e) => e.kind === g)!.file);
+                          const first = (g === "flows" && scoped.find(isSitemap)) ||
+                            scoped.find((e) => e.kind === g)!;
+                          select(first.file);
                         }}
                       >
                         <span>{label(g)}</span>
@@ -600,27 +607,39 @@ function App() {
                   </>
                 )}
                 <span className="where">
-                  <span className="path">{entry.file}</span>
-                  <a
-                    className="open"
-                    href={asset(entry.file)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open original ↗
-                  </a>
+                  <span className="path">{displayPath(entry)}</span>
+                  {entry.sitemap && (
+                    <button
+                      className="open"
+                      onClick={() => select(entry.sitemap!.file, entry.sitemap!.anchor)}
+                    >
+                      View in sitemap
+                    </button>
+                  )}
+                  {entry.format !== "flow" && (
+                    <a
+                      className="open"
+                      href={asset(entry.file) + (route.get("anchor") ? "#" + encodeURIComponent(route.get("anchor")!) : "")}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open original ↗
+                    </a>
+                  )}
                 </span>
               </div>
               {entry.format === "html" ? (
                 <Preview
+                  key={entry.file}
                   entry={entry}
+                  anchor={route.get("anchor") ?? undefined}
                   viewports={shown}
                   fill={viewport === "fill"}
                   zoom={zoom}
                   onFrames={(list) => (frames.current = list)}
                   onFrameLoad={frameLoaded}
                 />
-              ) : entry.format === "markdown" || entry.format === "text" ? (
+              ) : entry.format === "markdown" || entry.format === "text" || entry.format === "flow" ? (
                 <div className="doc-scroll">
                   <Document
                     file={entry.file}
