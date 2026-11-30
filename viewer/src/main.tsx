@@ -472,8 +472,14 @@ function App() {
             </button>
             {groups.map((group) => {
               const items = entries.filter((e) => e.kind === group);
+              // Each scope's overview leads that scope's system pages; scopes
+              // stay together, the root first.
               if (group === "system")
-                items.sort((a, b) => Number(isDesignSystemPage(b)) - Number(isDesignSystemPage(a)));
+                items.sort(
+                  (a, b) =>
+                    Number(scopeOf(a) > scopeOf(b)) - Number(scopeOf(a) < scopeOf(b)) ||
+                    Number(isDesignSystemPage(b)) - Number(isDesignSystemPage(a)),
+                );
               return (
                 items.length > 0 && (
                   <section key={group}>

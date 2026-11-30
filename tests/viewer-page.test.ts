@@ -201,6 +201,8 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
   write("concepts/root/index.html", "<title>Root concept</title>");
   write("web/DESIGN.md", "# Web design");
   write("web/concepts/home/index.html", "<title>Web concept</title>");
+  write("web/design-system.html", "<title>Web overview</title><section id=typography>Web typography</section>");
+  write("web/system/components/button/examples.html", "<title>Button</title>");
   const out = join(root, "viewer");
   publishViewer(source, out);
   const { server, url } = await serve(out, 0);
@@ -210,16 +212,29 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
   await page.goto(url);
   const cards = page.locator(".overview .cards button");
   await cards.first().waitFor();
-  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "Design System\n2", "Documents\n2"]);
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "Design System\n4", "Documents\n2"]);
   await cards.filter({ hasText: "Design System" }).click();
   await page.frameLocator("main iframe").getByText("Typography").waitFor();
   assert.equal((await hash(page)).file, "design-system.html");
+  // Each scope's overview leads its own system pages; scopes stay together.
+  const system = page.locator("nav section", { has: page.getByRole("heading", { name: /^Design System/ }) });
+  assert.deepEqual(await system.locator("button.item").evaluateAll((items) => items.map((i) => i.title)), [
+    "design-system.html",
+    "system/components/card/examples.html",
+    "web/design-system.html",
+    "web/system/components/button/examples.html",
+  ]);
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await cards.first().waitFor();
 
   await page.getByRole("combobox", { name: "Filter scope" }).selectOption("web");
-  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n1", "Documents\n1"]);
-  assert.match(await page.locator(".overview p").first().innerText(), /^2 files\./);
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n1", "Design System\n2", "Documents\n1"]);
+  assert.match(await page.locator(".overview p").first().innerText(), /^4 files\./);
+  await cards.filter({ hasText: "Design System" }).click();
+  await page.frameLocator("main iframe").getByText("Web typography").waitFor();
+  assert.equal((await hash(page)).file, "web/design-system.html");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await cards.first().waitFor();
   await cards.filter({ hasText: "Concepts" }).click();
   await page.waitForFunction(() => location.hash.includes("file="));
   assert.equal((await hash(page)).file, "web/concepts/home/index.html");
