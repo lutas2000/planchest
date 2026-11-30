@@ -19,7 +19,7 @@ import {
   isAbsolute,
   sep,
 } from "node:path";
-import { parse } from "parse5";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 export interface Entry {
   file: string;
   title: string;
@@ -31,6 +31,8 @@ export interface Entry {
   status?: string;
   spec?: string;
   sections: string[];
+  fragmentStyles?: string[];
+  sitemap?: { file: string; anchor: string };
 }
 export interface Viewport {
   id: string;
@@ -152,10 +154,12 @@ function inventory(root: string): string[] {
   function scope(dir: string, top: boolean) {
     for (const item of visible(dir)) {
       const abs = join(dir, item.name);
-      // A scope root contributes its documents only; images and media come
-      // from collections such as assets/, not loose files beside DESIGN.md.
+      // A scope root contributes its documents and its design-system.html
+      // overview only; images and media come from collections such as
+      // assets/, not loose files beside DESIGN.md.
       if (item.isFile()) {
-        if (documents.has(extname(item.name).toLowerCase())) add(abs);
+        if (item.name === "design-system.html" || documents.has(extname(item.name).toLowerCase()))
+          add(abs);
       } else if (!item.isDirectory()) continue;
       else if (roots.has(item.name)) visit(abs);
       else if (top && item.name === "products") {
@@ -179,6 +183,40 @@ export function scopeOf(file: string, files: Set<string>): string {
   return parts.slice(0, depth).join("/");
 }
 const HTML_NS = "http://www.w3.org/1999/xhtml";
+function inspectHtml(text: string) {
+  const document = parse(text, { sourceCodeLocationInfo: true });
+  let title: string | undefined;
+  let standalone = false;
+  const sections = new Set<string>();
+  const flowAnchors = new Set<string>();
+  const styles: string[] = [];
+  function walk(node: DefaultTreeAdapterTypes.Node) {
+    if (node.nodeName === "#documentType") standalone = true;
+    if ("tagName" in node) {
+      const attr = (name: string) => node.attrs.find((a) => a.name === name)?.value;
+      const section = attr("data-page");
+      if (section) sections.add(section);
+      if (node.namespaceURI !== HTML_NS) {
+        node.childNodes.forEach(walk);
+        return;
+      }
+      if (["html", "head", "body", "title"].includes(node.tagName) && node.sourceCodeLocation)
+        standalone = true;
+      if (node.tagName === "title" && title === undefined)
+        title = node.childNodes.map((child) => "value" in child ? child.value : "")
+          .join("").replace(/\s+/g, " ").trim();
+      const id = attr("id");
+      if (node.tagName === "section" && id && attr("class")?.split(/\s+/).includes("area"))
+        flowAnchors.add(id);
+      const href = attr("href");
+      if (node.tagName === "link" && href && attr("rel")?.toLowerCase() === "stylesheet")
+        styles.push(href);
+    }
+    if ("childNodes" in node) node.childNodes.forEach(walk);
+  }
+  walk(document);
+  return { title, standalone, sections: [...sections], flowAnchors, styles };
+}
 /**
  * `files` defaults to the repo's inventory. A list passed in must include each
  * platform directory's `DESIGN.md`, or that directory's files are not given
@@ -191,46 +229,45 @@ export function buildCatalog(
   root = resolve(root);
   const available = new Set(files);
   const entries: Entry[] = [];
+  const html = new Map<string, ReturnType<typeof inspectHtml>>();
+  const pageInfo = (file: string) => {
+    if (!html.has(file)) html.set(file, inspectHtml(readFileSync(join(root, file), "utf8")));
+    return html.get(file)!;
+  };
   for (const file of files) {
     const ext = extname(file).toLowerCase();
     if (!extensions.has(ext)) continue;
     const scope = scopeOf(file, available);
     const local = scope ? file.slice(scope.length + 1) : file;
+    const [first, ...path] = local.split("/");
+    const collection = local === "design-system.html" ? "system"
+      : path.length ? first : "documents";
+    const flow = collection === "flows" && path.length === 2 && path[1] === "FLOW.md";
+    if (resources.has(ext)) continue;
+    if (collection === "flows" && path[0] === "shots" && images.has(ext)) continue;
+    if (ext === ".md" && collection !== "documents" && collection !== "decisions" && !flow)
+      continue;
     const isPage = pages.has(ext);
     const isDocument = documents.has(ext);
     const format = isPage ? "html"
+      : flow ? "flow"
       : ext === ".md" ? "markdown"
       : ext === ".txt" ? "text"
       : images.has(ext) ? "image"
       : "asset";
-    const collection = local.includes("/") ? local.split("/")[0] : "documents";
-    const text = isPage || ext === ".md" ? readFileSync(join(root, file), "utf8") : "";
-    let title = basename(file),
-      sections: string[] = [],
-      titled = false;
-    if (ext === ".md") title = /^#\s+(.+)$/m.exec(text)?.[1] ?? title;
-    if (isPage) {
-      const doc = parse(text);
-      function walk(node: any) {
-        // Only the document's own <title>, not one inside inline SVG.
-        if (!titled && node.tagName === "title" && node.namespaceURI === HTML_NS) {
-          titled = true;
-          const text = node.childNodes
-            ?.map((n: any) => n.value ?? "")
-            .join("")
-            .replace(/\s+/g, " ")
-            .trim();
-          if (text) title = text;
-        }
-        const section = node.attrs?.find(
-          (a: any) => a.name === "data-page",
-        )?.value;
-        if (section && !sections.includes(section)) sections.push(section);
-        node.childNodes?.forEach(walk);
-      }
-      walk(doc);
-    }
-    const spec = join(dirname(file), "SPEC.md").split("\\").join("/");
+    const text = ext === ".md" ? readFileSync(join(root, file), "utf8") : "";
+    const page = isPage ? pageInfo(file) : undefined;
+    const heading = ext === ".md" ? /^#\s+(.+)$/m.exec(text)?.[1] : undefined;
+    const adjacent = (name: string) => join(dirname(file), name).split(sep).join("/");
+    const examples = adjacent("examples.html");
+    const fragmentStyles = page && !page.standalone
+      ? collection === "system" && examples !== file && available.has(examples)
+        ? pageInfo(examples).styles
+        : []
+      : undefined;
+    const sitemap = scope ? `${scope}/flows/sitemap.html` : "flows/sitemap.html";
+    const anchor = path[0];
+    const spec = adjacent("SPEC.md");
     // Only pages and documents carry a status; assets beside a SPEC.md do not.
     const described = isPage || isDocument;
     const meta = described && available.has(spec)
@@ -238,10 +275,11 @@ export function buildCatalog(
       : text;
     entries.push({
       file,
-      title,
-      sections,
+      title: (page?.title || heading) ?? (flow ? anchor : basename(file)),
+      sections: page?.sections ?? [],
       // Pages and documents belong to their collection (documents at a scope
-      // root to "documents"); every other file is an asset.
+      // root to "documents", its design-system.html to "system"); every other
+      // file is an asset.
       kind: isPage || isDocument ? collection : "assets",
       scope,
       format,
@@ -249,6 +287,10 @@ export function buildCatalog(
         ? undefined
         : /^status:\s*([^\s#]+)/m.exec(meta)?.[1],
       spec: available.has(spec) && spec !== file ? spec : undefined,
+      ...(fragmentStyles && { fragmentStyles }),
+      ...(flow && available.has(sitemap) && pageInfo(sitemap).flowAnchors.has(anchor)
+        ? { sitemap: { file: sitemap, anchor } }
+        : {}),
     });
   }
   const viewer = readViewerConfig(root);

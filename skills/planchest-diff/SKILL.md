@@ -1,6 +1,6 @@
 ---
 name: planchest-diff
-description: Produce a visual diff report of design pages between two git refs, branches, or directories using the planchest CLI, then write the human summary that goes with it. Use when a design PR needs a review page, when the user wants to compare two versions or two variants of a design, or asks what changed visually.
+description: Produce a visual diff report of design pages between two git refs, branches, or directories using the planchest CLI, then write the human summary that goes with it. Use when opening a pull request in a design repo (the summary goes into the PR description), when a design PR needs a review page, when the user wants to compare two versions or two variants of a design, or asks what changed visually.
 ---
 
 # Visual diff of design pages
@@ -34,11 +34,24 @@ For browsing a single current design repository without comparison, use `planche
    <h2>Look at</h2>
    <p>Where a reviewer should spend their attention, and anything you are unsure about.</p>
    <h2>Checks</h2>
-   <p>Result of the <code>review</code> skill, or "not run".</p>
+   <p>Result of the <code>planchest-review</code> skill, or "not run".</p>
    ```
 
+   When this is for a PR, run `planchest-review` on the change first and put its result under Checks.
+
    Links use the report's own hash format: `#<file>`, `#<file>:<section>` or `#<file>@<state id>`.
-5. **Publish for the PR.** The report directory is self-contained: upload it as a CI artifact or to a preview host, or run `planchest serve` for a local review. Put the summary text and the report link in the PR description. Never commit `.planchest/` to the design repo. To do this on every PR automatically, set up CI with the `planchest-publish` skill.
+5. **Put the summary in the PR description.** When you open a PR in a design repo, you write the summary; CI does not. Put the same HTML in the PR description, after the parts `CONTRIBUTING.md` or the PR template asks for, between two markers on their own lines:
+
+   ```html
+   <!-- planchest-summary -->
+   <h2>What changed</h2>
+   …
+   <!-- /planchest-summary -->
+   ```
+
+   When the repo has `.github/workflows/pr-diff-preview.yml` (set up by `planchest-publish`), that workflow copies the block into the report it deploys, so the PR and the report show the same summary. Its links need the report's address to work on GitHub: open the PR, then replace `href="#` with `href="https://pr-<number>.<PAGES_PROJECT>.pages.dev/#` (`PAGES_PROJECT` is set in the workflow) and update the description with `gh pr edit <number> --body-file <file>`. The workflow turns them back into `#<file>` on the report page. Editing the description redeploys the report, so when you push more commits, rewrite the block to match them.
+
+   Without that workflow, the report directory is self-contained: upload it as a CI artifact or to a preview host, or run `planchest serve` for a local review, and put its link next to the block. Never commit `.planchest/` to the design repo. To publish a report on every PR automatically, set up CI with the `planchest-publish` skill.
 
 ## Reading the report page
 
@@ -49,3 +62,4 @@ Three panels in a row. **Left, the files**: changed, added and removed pages (an
 - Don't describe pixel positions; describe intent and consequence.
 - Don't paste the HTML of the pages into the summary or the PR.
 - Don't claim a check passed if you did not run it.
+- Don't open a design PR without the summary block, and don't leave one that describes earlier commits.

@@ -78,7 +78,7 @@ When two sources disagree, or a merge stops on conflicts in the design repo, `pl
 /planchest:planchest-conflict
 ```
 
-The report (`.planchest/diff/index.html`, git-ignored) has three panels: the changed, added and removed pages and `data-page` sections on the left, with the states that look different for pages that have a state machine (rendered in headless Chromium when Playwright is available; `--no-states` skips them); both sides of the selected page in the centre, with side-by-side, swipe and onionskin modes, viewport presets, zoom and scroll sync; and on the right `summary.html` from the same directory, which the `planchest-diff` skill writes. The side panels can be hidden. `report.json` next to it is the machine-readable version. The directory is self-contained, so it can be uploaded as a CI artifact or to a preview host for the PR. `planchest-publish` sets up both on Cloudflare Pages behind Cloudflare Access: the library from `main` on every merge, and this report for every PR, linked in a PR comment and deleted when the PR closes:
+The report (`.planchest/diff/index.html`, git-ignored) has three panels: the changed, added and removed pages and `data-page` sections on the left, with the states that look different for pages that have a state machine (rendered in headless Chromium when Playwright is available; `--no-states` skips them); both sides of the selected page in the centre, with side-by-side, swipe and onionskin modes, viewport presets, zoom and scroll sync; and on the right `summary.html` from the same directory, which the `planchest-diff` skill writes. The side panels can be hidden. `report.json` next to it is the machine-readable version. The directory is self-contained, so it can be uploaded as a CI artifact or to a preview host for the PR. `planchest-publish` sets up both on Cloudflare Pages behind Cloudflare Access: the library from `main` on every merge, and this report for every PR, linked in a PR comment and deleted when the PR closes. The summary on that report is the one the agent wrote into the PR description when it opened the PR; nothing runs Claude in CI:
 
 ```
 /planchest:planchest-publish
@@ -133,4 +133,8 @@ node bin/planchest.js view examples/stride/a
 
 `planchest view [dir]` generates a snapshot in `.planchest/viewer` and serves it on loopback. Use `--port` to choose a port, `--out` to choose an output directory, or `--build` to export without starting the server. The output can be hosted as a static directory, including under a URL subpath. Rerun the command after changing repository files.
 
+Documents and Decisions list Markdown files. Specifications appear with the pages they describe. Flows lists the sitemap and each journey defined in `flows/<journey>/FLOW.md`, with a link to its sitemap section when one exists. Assets lists images, fonts, audio and video. Sitemap screenshots, stylesheets, scripts and JSON remain available to the pages that use them.
+
 The Viewer uses an isolated iframe for HTML previews. Open the original page when a prototype needs origin storage or fetch access. The shell is built with React and Tailwind; design repositories continue to use plain HTML and Markdown.
+
+The **Design System** collection opens a scope's `design-system.html` overview when available. The overview shows typography, colors, components, patterns and icons. The source files live in the existing `system/` and `assets/` directories.

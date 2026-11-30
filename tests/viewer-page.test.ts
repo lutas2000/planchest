@@ -196,10 +196,14 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
     writeFileSync(join(source, file), text);
   };
   write("DESIGN.md", "# Root design");
+  write("design-system.html", "<title>System overview</title><section id=typography>Typography</section>");
   write("system/components/card/examples.html", "<title>Card</title>");
   write("concepts/root/index.html", "<title>Root concept</title>");
+  write("concepts/root/SPEC.md", "# Root concept specification");
   write("web/DESIGN.md", "# Web design");
   write("web/concepts/home/index.html", "<title>Web concept</title>");
+  write("web/design-system.html", "<title>Web overview</title><section id=typography>Web typography</section>");
+  write("web/system/components/button/examples.html", "<title>Button</title>");
   const out = join(root, "viewer");
   publishViewer(source, out);
   const { server, url } = await serve(out, 0);
@@ -209,12 +213,83 @@ test("the Viewer's overview counts and opens collections in the chosen scope", a
   await page.goto(url);
   const cards = page.locator(".overview .cards button");
   await cards.first().waitFor();
-  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "System\n1", "Documents\n2"]);
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n2", "Design System\n4", "Documents\n2"]);
+  await cards.filter({ hasText: "Design System" }).click();
+  await page.frameLocator("main iframe").getByText("Typography").waitFor();
+  assert.equal((await hash(page)).file, "design-system.html");
+  // Each scope's overview leads its own system pages; scopes stay together.
+  const system = page.locator("nav section", { has: page.getByRole("heading", { name: /^Design System/ }) });
+  assert.deepEqual(await system.locator("button.item").evaluateAll((items) => items.map((i) => i.getAttribute("title"))), [
+    "design-system.html",
+    "system/components/card/examples.html",
+    "web/design-system.html",
+    "web/system/components/button/examples.html",
+  ]);
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await cards.first().waitFor();
 
   await page.getByRole("combobox", { name: "Filter scope" }).selectOption("web");
-  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n1", "Documents\n1"]);
-  assert.match(await page.locator(".overview p").first().innerText(), /^2 files\./);
+  assert.deepEqual(await cards.allInnerTexts(), ["Concepts\n1", "Design System\n2", "Documents\n1"]);
+  assert.match(await page.locator(".overview p").first().innerText(), /^4 files\./);
+  await cards.filter({ hasText: "Design System" }).click();
+  await page.frameLocator("main iframe").getByText("Web typography").waitFor();
+  assert.equal((await hash(page)).file, "web/design-system.html");
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await cards.first().waitFor();
   await cards.filter({ hasText: "Concepts" }).click();
   await page.waitForFunction(() => location.hash.includes("file="));
   assert.equal((await hash(page)).file, "web/concepts/home/index.html");
+});
+
+test("the Viewer opens individual flows and renders styled UTF-8 fragments on static hosting", async (t) => {
+  let browser: Browser;
+  try {
+    browser = await launchBrowser(process.cwd());
+  } catch {
+    t.skip("Chromium is not installed");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "planchest-viewer-library-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => browser.close());
+  const source = join(root, "source");
+  const write = (file: string, text: string) => {
+    mkdirSync(join(source, file, ".."), { recursive: true });
+    writeFileSync(join(source, file), text);
+  };
+  write("flows/sitemap.html", '<title>Sitemap</title><section class="area" id="leave"><h2>請假流程</h2><img src="shots/leave.svg"></section>');
+  write("flows/leave/FLOW.md", "# 請假流程\n\n## 送出申請");
+  write("flows/shots/leave.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"/>');
+  write("system/components/modal/modal.html", '<div role="dialog">新增請假</div>');
+  write("system/components/modal/examples.html", '<title>Modal example</title><link rel="stylesheet" href="modal.css">');
+  write("system/components/modal/modal.css", '[role="dialog"] { color: rgb(10, 20, 30); }');
+  write("system/components/modal/SPEC.md", "# Modal specification");
+  const host = join(root, "host");
+  publishViewer(source, join(host, "preview"));
+  const { server, url } = await serve(host, 0);
+  t.after(() => server.close());
+
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  await page.goto(url + "preview/");
+  const library = page.getByRole("navigation", { name: "Design library" });
+  await library.getByRole("button", { name: /請假流程/ }).click();
+  await page.getByRole("main").getByRole("heading", { name: "送出申請" }).waitFor();
+  assert.equal(await library.getByText(/FLOW\.md|SPEC\.md|leave\.svg|modal\.css/).count(), 0);
+  await page.getByRole("button", { name: "View in sitemap" }).click();
+  assert.equal((await hash(page)).anchor, "leave");
+  await page.locator('main iframe[src$="sitemap.html#leave"]').waitFor();
+  assert.equal(await page.frameLocator("main iframe").locator("img").evaluate(
+    async (img: HTMLImageElement) => {
+      await img.decode();
+      return img.naturalWidth;
+    },
+  ), 24);
+
+  await library.getByRole("button", { name: /modal\.html/ }).click();
+  assert.equal((await hash(page)).anchor, undefined);
+  const modal = page.frameLocator("main iframe").getByRole("dialog");
+  assert.equal(await modal.innerText(), "新增請假");
+  assert.equal(await modal.evaluate((node) => getComputedStyle(node).color), "rgb(10, 20, 30)");
+  await page.getByRole("complementary", { name: "Details" })
+    .getByRole("heading", { name: "Modal specification" }).waitFor();
 });
