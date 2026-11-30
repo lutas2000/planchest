@@ -24,6 +24,9 @@ export interface Entry {
   file: string;
   title: string;
   kind: string;
+  /** Directory the entry belongs to: "" for the repo root, else a product
+   * (`products/<name>`) or platform (`web`, `products/<name>/web`) root. */
+  scope: string;
   format: string;
   status?: string;
   spec?: string;
@@ -106,53 +109,81 @@ const roots = new Set([
   "system",
   "decisions",
   "sources",
+  "assets",
 ]);
-const rootDocs = /^(README|DESIGN|CONTEXT|BRAND|AGENTS)\.md$/;
-const extensions = new Set([
-  ".html",
-  ".htm",
-  ".md",
-  ".css",
-  ".json",
-  ".js",
-  ".mjs",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".gif",
-  ".svg",
-  ".ico",
-  ".woff",
-  ".woff2",
-  ".ttf",
-  ".mp3",
-  ".mp4",
-  ".ogg",
-  ".wav",
+const pages = new Set([".html", ".htm"]);
+const documents = new Set([".md", ".txt"]);
+const images = new Set([
+  ".avif", ".bmp", ".gif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".webp",
 ]);
+const media = new Set([
+  ".eot", ".otf", ".ttf", ".woff", ".woff2",
+  ".mp3", ".mp4", ".ogg", ".wav", ".webm",
+]);
+const resources = new Set([".css", ".json", ".js", ".mjs"]);
+const extensions = new Set([...pages, ...documents, ...images, ...media, ...resources]);
+/**
+ * A scope is a directory laid out like a design repo root: the repo root,
+ * each `products/<name>/`, and any platform directory inside either one
+ * (a subdirectory with its own `DESIGN.md`, such as `web/` or `mobile/`).
+ */
 function inventory(root: string): string[] {
   const files: string[] = [];
+  const visible = (dir: string) =>
+    readdirSync(dir, { withFileTypes: true }).filter(
+      (item) => !item.name.startsWith(".") && item.name !== "node_modules" && !item.isSymbolicLink(),
+    );
+  // A platform directory has its own DESIGN.md: exactly that name, a real
+  // file, so the result does not depend on the file system's case rules and
+  // matches `scopeOf`, which only sees the listed files.
+  const isScope = (dir: string) =>
+    visible(dir).some((item) => item.isFile() && item.name === "DESIGN.md");
+  const add = (abs: string) => {
+    if (extensions.has(extname(abs).toLowerCase()))
+      files.push(relative(root, abs).split("\\").join("/"));
+  };
   function visit(dir: string) {
-    for (const item of readdirSync(dir, { withFileTypes: true })) {
-      if (item.name.startsWith(".") || item.name === "node_modules") continue;
-      const abs = join(dir, item.name),
-        rel = relative(root, abs);
-      if (item.isSymbolicLink()) continue;
-      if (item.isDirectory()) {
-        if (dir !== root || roots.has(item.name)) visit(abs);
-      } else if (
-        item.isFile() &&
-        extensions.has(extname(item.name).toLowerCase()) &&
-        (dir !== root || rootDocs.test(item.name))
-      )
-        files.push(rel.split("\\").join("/"));
+    for (const item of visible(dir)) {
+      const abs = join(dir, item.name);
+      if (item.isDirectory()) visit(abs);
+      else if (item.isFile()) add(abs);
     }
   }
-  visit(root);
+  function scope(dir: string, top: boolean) {
+    for (const item of visible(dir)) {
+      const abs = join(dir, item.name);
+      // A scope root contributes its documents only; images and media come
+      // from collections such as assets/, not loose files beside DESIGN.md.
+      if (item.isFile()) {
+        if (documents.has(extname(item.name).toLowerCase())) add(abs);
+      } else if (!item.isDirectory()) continue;
+      else if (roots.has(item.name)) visit(abs);
+      else if (top && item.name === "products") {
+        for (const product of visible(abs))
+          if (product.isDirectory()) scope(join(abs, product.name), false);
+      } else if (isScope(abs)) scope(abs, false);
+    }
+  }
+  scope(root, true);
   return files.sort();
 }
+/** The scope a catalog path belongs to, by the same rules as `inventory`. */
+export function scopeOf(file: string, files: Set<string>): string {
+  const parts = file.split("/");
+  let depth = 0;
+  while (parts.length - depth > 1 && !roots.has(parts[depth])) {
+    if (depth === 0 && parts[0] === "products" && parts.length > 2) depth = 2;
+    else if (files.has([...parts.slice(0, depth + 1), "DESIGN.md"].join("/"))) depth += 1;
+    else break;
+  }
+  return parts.slice(0, depth).join("/");
+}
 const HTML_NS = "http://www.w3.org/1999/xhtml";
+/**
+ * `files` defaults to the repo's inventory. A list passed in must include each
+ * platform directory's `DESIGN.md`, or that directory's files are not given
+ * its scope.
+ */
 export function buildCatalog(
   root: string,
   files: string[] = inventory(resolve(root)),
@@ -162,30 +193,23 @@ export function buildCatalog(
   const entries: Entry[] = [];
   for (const file of files) {
     const ext = extname(file).toLowerCase();
-    if (
-      ![
-        ".html",
-        ".htm",
-        ".md",
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".webp",
-        ".gif",
-        ".svg",
-      ].includes(ext)
-    )
-      continue;
-    // Flow map screenshots are assets of flows/sitemap.html, not entries.
-    if (file.startsWith("flows/shots/")) continue;
-    const text = [".html", ".htm", ".md"].includes(ext)
-      ? readFileSync(join(root, file), "utf8")
-      : "";
+    if (!extensions.has(ext)) continue;
+    const scope = scopeOf(file, available);
+    const local = scope ? file.slice(scope.length + 1) : file;
+    const isPage = pages.has(ext);
+    const isDocument = documents.has(ext);
+    const format = isPage ? "html"
+      : ext === ".md" ? "markdown"
+      : ext === ".txt" ? "text"
+      : images.has(ext) ? "image"
+      : "asset";
+    const collection = local.includes("/") ? local.split("/")[0] : "documents";
+    const text = isPage || ext === ".md" ? readFileSync(join(root, file), "utf8") : "";
     let title = basename(file),
       sections: string[] = [],
       titled = false;
     if (ext === ".md") title = /^#\s+(.+)$/m.exec(text)?.[1] ?? title;
-    if (ext === ".html" || ext === ".htm") {
+    if (isPage) {
       const doc = parse(text);
       function walk(node: any) {
         // Only the document's own <title>, not one inside inline SVG.
@@ -207,21 +231,21 @@ export function buildCatalog(
       walk(doc);
     }
     const spec = join(dirname(file), "SPEC.md").split("\\").join("/");
-    const meta = available.has(spec)
+    // Only pages and documents carry a status; assets beside a SPEC.md do not.
+    const described = isPage || isDocument;
+    const meta = described && available.has(spec)
       ? readFileSync(join(root, spec), "utf8")
       : text;
     entries.push({
       file,
       title,
       sections,
-      kind: file.includes("/") ? file.split("/")[0] : "documents",
-      format:
-        ext === ".md"
-          ? "markdown"
-          : [".html", ".htm"].includes(ext)
-            ? "html"
-            : "image",
-      status: file.split("/").includes("prototypes")
+      // Pages and documents belong to their collection (documents at a scope
+      // root to "documents"); every other file is an asset.
+      kind: isPage || isDocument ? collection : "assets",
+      scope,
+      format,
+      status: !described || file.split("/").includes("prototypes")
         ? undefined
         : /^status:\s*([^\s#]+)/m.exec(meta)?.[1],
       spec: available.has(spec) && spec !== file ? spec : undefined,

@@ -144,3 +144,94 @@ test("served previews may fetch design files from an opaque origin only", async 
     rmSync(root, { recursive: true, force: true });
   }
 });
+test("catalog discovers product and platform scopes of a product line", () => {
+  const root = mkdtempSync(join(tmpdir(), "viewer-line-"));
+  try {
+    const write = (file: string, text = "# Doc") => {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      writeFileSync(join(root, file), text);
+    };
+    write("DESIGN.md");
+    write("system/components/card/examples.html", "<title>Card</title>");
+    write("products/crm/DESIGN.md");
+    write("products/crm/CONTEXT.md");
+    write("CONTRIBUTING.md");
+    write("products/crm/notes.txt", "Plain text");
+    write("products/crm/web/assets/type.woff2", "font");
+    write("products/crm/web/assets/logo.SVG", "<svg/>");
+    write("products/crm/web/assets/theme.css", "body {}");
+    write("products/crm/scratch/page.html", "<title>Not a scope</title>");
+    write("products/crm/flows/sitemap.html", "<title>Sitemap</title>");
+    write("products/crm/flows/shots/a.png", "png");
+    write("products/crm/flows/auth/FLOW.md");
+    write("decisions/0001-no-modals.md", "# 0001. No modals\n\nstatus: accepted");
+    write("sources/brand-guide.md");
+    write("sources/screen.png", "png");
+    write("system/components/card/SPEC.md", "status: approved\n# Card");
+    write("system/components/card/card.css", "status: draft\n.card {}");
+    write("products/crm/system/patterns/shell/shell.html", "<title>Shell</title>");
+    write("products/crm/web/DESIGN.md");
+    write("products/crm/web/prototypes/login/index.html", "<title>Login</title>");
+    write("web/DESIGN.md");
+    write("web/concepts/home/index.html", "<title>Home</title>");
+    write("misc/DESIGN.md");
+    write("misc/page.html", "<title>Platform without collections</title>");
+    // Not platforms: the name must be exactly DESIGN.md, in a real file.
+    write("lower/design.md");
+    write("lower/prototypes/x/index.html", "<title>Lowercase</title>");
+    write("linked/prototypes/x/index.html", "<title>Linked</title>");
+    symlinkSync(join(root, "DESIGN.md"), join(root, "linked/DESIGN.md"));
+    // A scope root contributes documents only, not loose images or media.
+    write("root.png", "png");
+    write("products/crm/demo.mp4", "mp4");
+    write("products/crm/web/hero.svg", "<svg/>");
+    const byFile = new Map(buildCatalog(root).entries.map((e) => [e.file, e]));
+    const scoped = (file: string) => {
+      const e = byFile.get(file);
+      assert.ok(e, `${file} is listed`);
+      return [e.scope, e.kind];
+    };
+    assert.deepEqual(scoped("DESIGN.md"), ["", "documents"]);
+    assert.deepEqual(scoped("system/components/card/examples.html"), ["", "system"]);
+    assert.deepEqual(scoped("products/crm/DESIGN.md"), ["products/crm", "documents"]);
+    assert.deepEqual(scoped("products/crm/CONTEXT.md"), ["products/crm", "documents"]);
+    assert.deepEqual(scoped("products/crm/flows/sitemap.html"), ["products/crm", "flows"]);
+    assert.deepEqual(scoped("CONTRIBUTING.md"), ["", "documents"]);
+    assert.deepEqual(scoped("products/crm/notes.txt"), ["products/crm", "documents"]);
+    assert.equal(byFile.get("products/crm/notes.txt")?.format, "text");
+    // Documents inside a collection stay in it; only scope-root ones are "documents".
+    assert.deepEqual(scoped("products/crm/flows/auth/FLOW.md"), ["products/crm", "flows"]);
+    assert.deepEqual(scoped("decisions/0001-no-modals.md"), ["", "decisions"]);
+    assert.deepEqual(scoped("sources/brand-guide.md"), ["", "sources"]);
+    assert.deepEqual(scoped("sources/screen.png"), ["", "assets"]);
+    assert.deepEqual(scoped("system/components/card/SPEC.md"), ["", "system"]);
+    // Assets beside a SPEC.md keep the link to it but carry no status.
+    const css = byFile.get("system/components/card/card.css");
+    assert.deepEqual([css?.kind, css?.status, css?.spec], ["assets", undefined, "system/components/card/SPEC.md"]);
+    assert.equal(byFile.get("system/components/card/examples.html")?.status, "approved");
+    assert.deepEqual(scoped("products/crm/flows/shots/a.png"), ["products/crm", "assets"]);
+    for (const file of ["type.woff2", "logo.SVG", "theme.css"]) {
+      assert.deepEqual(scoped(`products/crm/web/assets/${file}`), ["products/crm/web", "assets"]);
+    }
+    assert.equal(byFile.get("products/crm/web/assets/type.woff2")?.format, "asset");
+    assert.equal(byFile.get("products/crm/web/assets/logo.SVG")?.format, "image");
+    assert.deepEqual(scoped("products/crm/system/patterns/shell/shell.html"), ["products/crm", "system"]);
+    assert.deepEqual(scoped("products/crm/web/DESIGN.md"), ["products/crm/web", "documents"]);
+    assert.deepEqual(scoped("products/crm/web/prototypes/login/index.html"), ["products/crm/web", "prototypes"]);
+    assert.deepEqual(scoped("web/concepts/home/index.html"), ["web", "concepts"]);
+    assert.deepEqual(scoped("misc/DESIGN.md"), ["misc", "documents"]);
+    for (const file of [
+      "products/crm/scratch/page.html",
+      "misc/page.html",
+      "lower/design.md",
+      "lower/prototypes/x/index.html",
+      "linked/prototypes/x/index.html",
+      "root.png",
+      "products/crm/demo.mp4",
+      "products/crm/web/hero.svg",
+    ])
+      assert.equal(byFile.has(file), false, file);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

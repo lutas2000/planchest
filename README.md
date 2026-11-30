@@ -124,7 +124,7 @@ Apache-2.0
 
 ## Viewer
 
-Browse a design repository with search, HTML viewport previews, Markdown documents and adjacent specifications. The `planchest-view` skill guides agents through browsing and export:
+Browse a design repository with search, HTML viewport previews, Markdown and plain-text documents, adjacent specifications, and an Assets collection with image previews, including SVG. The `planchest-view` skill guides agents through browsing and export:
 
 ```bash
 npm run build

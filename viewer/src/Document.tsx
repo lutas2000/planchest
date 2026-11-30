@@ -19,10 +19,12 @@ function textOf(node: any): string {
 
 export function Document({
   file,
+  plain = false,
   onSelect,
   isEntry,
 }: {
   file: string;
+  plain?: boolean;
   onSelect: (file: string) => void;
   isEntry: (file: string) => boolean;
 }) {
@@ -42,6 +44,10 @@ export function Document({
       });
     return () => controller.abort();
   }, [file]);
+
+  if (plain) {
+    return <article className="document"><pre className="plain-text">{text}</pre></article>;
+  }
 
   const docUrl = new URL(asset(file), location.href);
   const base = new URL("repo/", location.href);
