@@ -220,7 +220,9 @@ export function buildCatalog(
       walk(doc);
     }
     const spec = join(dirname(file), "SPEC.md").split("\\").join("/");
-    const meta = available.has(spec)
+    // Only pages and documents carry a status; assets beside a SPEC.md do not.
+    const described = isPage || isDocument;
+    const meta = described && available.has(spec)
       ? readFileSync(join(root, spec), "utf8")
       : text;
     entries.push({
@@ -232,7 +234,7 @@ export function buildCatalog(
       kind: isPage || isDocument ? collection : "assets",
       scope,
       format,
-      status: file.split("/").includes("prototypes")
+      status: !described || file.split("/").includes("prototypes")
         ? undefined
         : /^status:\s*([^\s#]+)/m.exec(meta)?.[1],
       spec: available.has(spec) && spec !== file ? spec : undefined,

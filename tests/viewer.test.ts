@@ -168,6 +168,7 @@ test("catalog discovers product and platform scopes of a product line", () => {
     write("sources/brand-guide.md");
     write("sources/screen.png", "png");
     write("system/components/card/SPEC.md", "status: approved\n# Card");
+    write("system/components/card/card.css", "status: draft\n.card {}");
     write("products/crm/system/patterns/shell/shell.html", "<title>Shell</title>");
     write("products/crm/web/DESIGN.md");
     write("products/crm/web/prototypes/login/index.html", "<title>Login</title>");
@@ -195,6 +196,10 @@ test("catalog discovers product and platform scopes of a product line", () => {
     assert.deepEqual(scoped("sources/brand-guide.md"), ["", "sources"]);
     assert.deepEqual(scoped("sources/screen.png"), ["", "assets"]);
     assert.deepEqual(scoped("system/components/card/SPEC.md"), ["", "system"]);
+    // Assets beside a SPEC.md keep the link to it but carry no status.
+    const css = byFile.get("system/components/card/card.css");
+    assert.deepEqual([css?.kind, css?.status, css?.spec], ["assets", undefined, "system/components/card/SPEC.md"]);
+    assert.equal(byFile.get("system/components/card/examples.html")?.status, "approved");
     assert.deepEqual(scoped("products/crm/flows/shots/a.png"), ["products/crm", "assets"]);
     for (const file of ["type.woff2", "logo.SVG", "theme.css"]) {
       assert.deepEqual(scoped(`products/crm/web/assets/${file}`), ["products/crm/web", "assets"]);
