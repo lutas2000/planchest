@@ -7,7 +7,7 @@ This document describes what a repository looks like, and which rules it keeps, 
 - **`DESIGN.md` always follows the [Google Stitch DESIGN.md](https://www.dsebastien.net/design-md-specification/) format.** The YAML front matter holds the machine-readable tokens (colors / typography / spacing / rounded / components); the body has, in this order, Overview, Colors, Typography, Layout, Elevation & Depth, Shapes, Components, Do's and Don'ts. Tokens follow the W3C DTCG format. `system/tokens/tokens.json` and `tokens.css` are generated from the front matter; `DESIGN.md` is the single source of truth.
 - **A nested `DESIGN.md` records differences only.** Its front matter lists only the tokens it overrides, its body only the rules that differ from the parent, and the first line of its Overview says `extends: ../DESIGN.md`. Agents read the closest file first and merge upward, the same convention `AGENTS.md` uses in monorepos.
 - **Three root documents, three jobs.** `AGENTS.md` holds the rules, `DESIGN.md` the visual system, `CONTEXT.md` the domain: vocabulary, business terms, audience and roles, forbidden words. `BRAND.md` holds the brand material that is not a visual token: the logo and its usage rules, voice and tone, copy rules, naming conventions. Every line of copy an agent writes in a prototype must follow `BRAND.md`.
-- **Materials and artifacts are kept apart.** `system/` is material (tokens, components, patterns); `concepts/` and `prototypes/` are artifacts. A prototype may only reference material and may not invent colours or components. A concept is exempt (next section).
+- **Materials and artifacts are kept apart.** `system/` (tokens, components, patterns) and `assets/` (brand files, icons) are material; `concepts/` and `prototypes/` are artifacts. A prototype may only reference material and may not invent colours or components. A concept is exempt (next section).
 - **Every page is self-contained HTML that opens from a static server at the repo root.** No build step, no external CDN; every asset is referenced by a relative path to a file inside the repo. This is what lets the diff tool put any two versions side by side.
 - **Every artifact directory has a `SPEC.md`.** HTML can only say what something looks like; `SPEC.md` records why, so the next agent has the context. Concepts start with a `status:` field (`draft` / `review` / `approved` / `archived`). Prototypes have no status: they are developer-ready by definition, with `HANDOFF.md` delivered alongside the screens. PR review still applies.
 - **Review happens in pull requests.** Every new concept and every prototype change is a PR. The PR carries the diff report Planchest generates (the `planchest-publish` skill sets up CI that deploys it for every PR); the `planchest-review` checklist runs in CI (a `planchest check` command for its mechanical steps is planned); rejections stay in the PR discussion. Only decisions that outlive the PR are lifted into `decisions/`.
@@ -55,8 +55,10 @@ product-a/
 │   │   └── form-layout/
 │   │       ├── form-layout.html
 │   │       └── SPEC.md        # When to use it, how to compose it, what not to do
-│   ├── icons/
-│   └── brand/                 # Logo files, brand imagery; usage rules live in the root BRAND.md
+│
+├── assets/                    # Files that are material but not code; the Viewer lists them under Assets
+│   ├── brand/                 # Logo files, brand imagery; usage rules live in the root BRAND.md
+│   └── icons/                 # Icon files, referenced by relative path
 │
 ├── skills/                    # Only procedures specific to this product. The shared ones (init, organize,
 │   └── make-report-page/      #   concept, prototype, review, diff) come from the Planchest plugin
@@ -95,7 +97,7 @@ product-a/
 
 ## Product line
 
-The product-line layout lifts the single product's root up one level. The product-line root holds the shared `DESIGN.md`, `CONTEXT.md`, `BRAND.md`, `system/` and `skills/`; each product directory has exactly the single-product structure, except that its `DESIGN.md`, `CONTEXT.md`, `BRAND.md` and `system/` become difference-only versions.
+The product-line layout lifts the single product's root up one level. The product-line root holds the shared `DESIGN.md`, `CONTEXT.md`, `BRAND.md`, `system/`, `assets/` and `skills/`; each product directory has exactly the single-product structure, except that its `DESIGN.md`, `CONTEXT.md`, `BRAND.md`, `system/` and `assets/` become difference-only versions.
 
 ```
 xx-product-line/
@@ -109,9 +111,11 @@ xx-product-line/
 ├── system/                    # Shared materials, same structure as the single product
 │   ├── tokens/
 │   ├── components/
-│   ├── patterns/
-│   ├── icons/
-│   └── brand/
+│   └── patterns/
+│
+├── assets/                    # Shared brand files and icons, same structure as the single product
+│   ├── brand/
+│   └── icons/
 │
 ├── skills/                    # Shared product-line procedures; products may add, not change
 │
@@ -124,6 +128,7 @@ xx-product-line/
 │   │   ├── system/            # Only token overrides and product-specific components
 │   │   │   ├── tokens/overrides.json
 │   │   │   └── components/
+│   │   ├── assets/            # Only this product's sub-brand files and extra icons; omit if none
 │   │   ├── skills/            # Optional
 │   │   ├── flows/
 │   │   ├── web/               # Same structure as the single product
@@ -149,7 +154,7 @@ Planchest's tools require nothing to be installed in the repo. They depend only 
 - Pages open directly from a static server at the repo root (the diff tool mounts both versions under one server and shows them in iframes side by side).
 - A concept's multi-page `index.html` is split into pages with `<section data-page>`.
 - `system/components/*/examples.html` exists and serves as the visual-regression baseline.
-- Prototypes reference only `system/tokens/tokens.css` and what is in `system/components/` and `system/patterns/`. The compliance check scans for hard-coded colours and unregistered components on that basis.
+- Prototypes reference only `system/tokens/tokens.css`, what is in `system/components/` and `system/patterns/`, and files in `assets/`. The compliance check scans for hard-coded colours and unregistered components on that basis.
 - Every artifact directory has a `SPEC.md`. Concepts use `status:` to describe their lifecycle; prototypes omit it, and the tools ignore legacy prototype statuses.
 - Platform directories (`web/`, `mobile/`) are optional. A product with one platform may keep `concepts/` and `prototypes/` at the product root; the `planchest-init` skill asks, and a platform directory can be added later by moving those two directories into it. The tools do not assume a platform level exists.
 - Optional: `planchest.json` at the repo root holds tool settings. `viewer.viewports` replaces the Viewer's viewport presets (`[{ "id", "label", "width", "height" }]`), `viewer.default` picks the preset that opens first, and `viewer.compare` lists the ids shown side by side in Compare mode.

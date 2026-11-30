@@ -13,7 +13,8 @@ Write in **English**: `SPEC.md`, `FLOW.md`, decisions, diff summaries, PR descri
 | `DESIGN.md` | The visual system (Stitch format). Single source of truth for tokens and visual rules. | Agents, via the `planchest-organize` skill, after a PR |
 | `CONTEXT.md` | Domain vocabulary, audience, roles, forbidden words | Agents and people |
 | `BRAND.md` | Logo usage, voice and tone, copy rules, naming | Agents and people |
-| `system/` | Materials: tokens, components, patterns, icons, brand assets | Only through `system/`-level PRs |
+| `system/` | Materials: tokens, components, patterns | Only through `system/`-level PRs |
+| `assets/` | Materials that are files, not code: `brand/` (logos, brand imagery) and `icons/` | Agents and people, through PRs |
 | `concepts/` | Quick, unconstrained explorations for discussion | Agents, via the `planchest-concept` skill |
 | `prototypes/` | Rigorous, realistic, developer-ready screens | Agents, via the `planchest-prototype` skill |
 | `flows/` | Cross-platform user journeys every prototype maps back to; `flows/sitemap.html` maps every screen | Agents and people |
@@ -26,7 +27,7 @@ Platform directories (`web/`, `mobile/`) are optional. When present, each holds 
 1. **Every page is self-contained HTML served from the repo root.** No build step, no CDN, no absolute URLs. Reference other files in this repo with relative paths. A page must open correctly from any static file server pointed at the repo root.
 2. **Two tiers, two sets of rules.**
    - `concepts/` is free. Use any colour, any layout, any amount of inline CSS. A single `index.html` may hold several screens: wrap each in `<section data-page="kebab-case-id">`. Do not edit `system/` from a concept.
-   - `prototypes/` is strict. Use only `system/tokens/tokens.css` custom properties, components listed in `system/components/INDEX.md` and patterns listed in `system/patterns/INDEX.md`. No hard-coded colours, font sizes, radii or spacing. Copy follows `BRAND.md`. Every screen maps to a step in `flows/`.
+   - `prototypes/` is strict. Use only `system/tokens/tokens.css` custom properties, components listed in `system/components/INDEX.md`, patterns listed in `system/patterns/INDEX.md`, and files in `assets/`. No hard-coded colours, font sizes, radii or spacing. Copy follows `BRAND.md`. Every screen maps to a step in `flows/`.
 3. **Every artifact directory has a `SPEC.md`** that explains why; HTML says what it looks like. Concepts start with `status: draft | review | approved | archived`. Prototypes are developer-ready by definition: omit `status` and include `HANDOFF.md` in the same change. PR review still applies.
 4. **Concepts are archived, never promoted.** After the discussion ends, move the concept to `concepts/archive/`, set `status: archived`, and record the outcome and the PR link in its `SPEC.md`. A prototype is a fresh implementation built from the concept, not an edit of it.
 5. **New tokens and components go through `system/` first.** If a prototype needs something the system lacks, open a PR that adds it to `system/` (with `SPEC.md` and `examples.html`), then use it.

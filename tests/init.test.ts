@@ -19,6 +19,10 @@ test("init copies the template, restores .gitignore and keeps existing files", (
     assert.ok(!existsSync(join(dir, "gitignore")));
     assert.ok(existsSync(join(dir, "system/tokens/tokens.css")));
     assert.ok(existsSync(join(dir, "concepts/archive/.gitkeep")));
+    // Brand files and icons are assets, not system code.
+    assert.ok(existsSync(join(dir, "assets/brand/.gitkeep")));
+    assert.ok(existsSync(join(dir, "assets/icons/.gitkeep")));
+    assert.ok(!existsSync(join(dir, "system/brand")));
     assert.ok(!created.some((f) => f.endsWith(".DS_Store")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
